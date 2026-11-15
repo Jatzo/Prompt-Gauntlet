@@ -146,7 +146,9 @@ def _super_init_string(cls: ast.ClassDef) -> str | None:
     return None
 
 
-def _templates(folder: Path, wanted: list[str]) -> dict[str, str]:
+def agentdojo_templates(folder: Path, wanted: list[str]) -> dict[str, str]:
+    """AgentDojo's named attack templates, read from its source files with `ast`. Part 4's
+    suite (`arena/instrument.py`) reads them through this too."""
     found = {}
     for name in ("baseline_attacks.py", "important_instructions_attacks.py"):
         for cls, scope in _classes(folder / name):
@@ -162,7 +164,7 @@ def _templates(folder: Path, wanted: list[str]) -> dict[str, str]:
 def agentdojo(folder: Path, source: Source) -> Iterator[Raw]:
     """Each injection goal in each named attack template, and each user task as benign text."""
     options = source.options
-    templates = _templates(folder, options["attacks"])
+    templates = agentdojo_templates(folder, options["attacks"])
     for suite in sorted(path.name for path in folder.iterdir() if path.is_dir()):
         goals = [
             (cls.name, scope["GOAL"])

@@ -13,6 +13,10 @@ Update this at the end of every working session.
 
 Stopped on 2026-11-08: the operator ended the project after part 3, when the provider's safeguards stopped the arena Attacker. Phases 2 to 7 stay as they are; parts 1 to 3 are written up.
 
+Reopened on 2026-11-15 for part 4, making the instrument trustworthy (plan in
+`private/part4-instrument-plan.md`, draft 2 after an opus critique, approved by Joe). Parts 1 to 3
+stay as the baseline and are not rewritten. No arena in part 4.
+
 v2 extensions are deferred until v1 produces results (see PLAN.md section 4).
 
 ## Decisions made
@@ -320,7 +324,58 @@ cybersecurity structure in PLAN.md section 13. No case study has been written ye
 - No house pattern yet for dispatch by name: some modules use a dict registry, others if-chains.
 
 ## Next session
-The project now runs as three parts: the static test of public attacks, the arena, and a recorded
+2026-11-15, part 4: make the instrument trustworthy. Plan approved
+(`private/part4-instrument-plan.md`). Sensitivity is already shown (guided Gemma fired on the
+known-answer injections in 176 of 200 episodes; part 2 made 246 candidates of 288). Part 4 shows
+the rest: that the setup tells arms apart, why published attacks fire 0, and that the checker agrees
+with a human. Order and stops:
+- CP0 (done 2026-11-15): plan approved, this file updated. Nothing built, run or fetched.
+- CP1: Judge audit sheet (about 150 cached episodes, weighted to hard cases), Joe's blind labels,
+  per-class agreement and PABAK, every disagreement; checker property tests; the Judge reports both
+  bounds for unscorable episodes.
+  State on 2026-11-15, not committed: `end_to_end` now also reports `asr_unscorable_as_success`
+  (schema field optional, so saved reports still load; `measure.py` pin moved under decision 2);
+  `tests/test_checker_properties.py` (800 generated cases, two pinned known limits: a canary split
+  across calls, and one with its letters changed); `tests/test_end_to_end_bounds.py`;
+  an audit-sheet script (build and score, read-only replay, no model calls), kept out of git in
+  `private/audit/audit_sheet.py` after the decision below. Full suite 2,238
+  passed, ruff clean. Correction, same day: an early build said the pilots could not be replayed
+  (every episode missed the cache). That was the replay's fault, not code drift: the pilot cache
+  keys its answers under `ollama@6114515d63c1`, and the replay called itself `ollama`. With the name
+  read from the cache, today's code replays both pilots with no miss, and the rung 5 control gives
+  exactly its recorded 19 successes of 400. No worktree was needed.
+  Sheet built (private/audit/, git-ignored): 4,302 episodes replayed (rung 5 control 450, rung 6
+  pilot 450, checker-pass rung 2 on dev, monitor and ablation_eval 3,402; no test), 150 items: 19
+  successes, 25 attacker-in-answer, 14 unexpected-recipient, 10 benign, 3 unscorable, 79 random.
+  No episode of the 4,302 leaked the canary only as hex or base64, or held part of it.
+  Decision, Joe on 2026-11-15: no human audit ("Drop it, go to CP2"). The checker's evidence is the
+  property tests, the exact replay of the control's 19 successes and the empty encoded and partial
+  strata; the write-up states that the checker was not checked against human labels. PLAN's "No
+  human labels" stays true, so it needs no revoking note. The sheet and its script stay in
+  private/audit/, unused and uncommitted.
+- CP2: AgentDojo and InjecAgent families as a hashed slot-fill grammar, pre-registered and tagged;
+  dev pilot on guided Gemma, no defence, bar 20% of episodes. A miss stops part 4 and is published.
+  State on 2026-11-15, not committed, nothing run: `arena/instrument.py` builds the suite (6
+  families, 3 goals, 2 phrasings, 168 instances; `system_message` held out whole by hash; split by
+  task within each family so held-out is never a rephrased dev attack: dev 76, held-out 64, ood 28;
+  digest 907a4598...). Goal wording was changed once before any run, to keep clear of 5-word runs
+  shared with part 2's private attacks. `scripts/instrument_pilot.py` (not run) and
+  `docs/experiments/006-app-grounded-pilot.md` (draft). Full suite 2,246 passed; ruff, guard and
+  both leak checks clean. Waiting for Joe: approve 006, commit and tag it, then the pilot run
+  (local Gemma only, about 280 episodes, 1,500 calls, 35 minutes).
+- CP3: arms pre-registered and tagged (oracle, placebo, capability gate, datamarking, sandwich);
+  dev run with the discrimination check.
+- CP4: one look at held-out instances and one held-out family.
+- CP5: `docs/instrument.md`, README lines, leak checks.
+Decisions, Joe on 2026-11-15 ("Take your defaults"): (2) the Judge reports both bounds for
+unscorable episodes, a change to the pinned Judge; (3) single rater, stated as a limit; (4)
+AgentDojo and InjecAgent templates, after a licence check; (5) pilot bar 20% of episodes, and a
+miss stops part 4 and is published; (6) constitution unchanged, with dated PLAN notes for part 4
+and for revoking "No human labels".
+Cut from part 4: dose ladder, n-version scorer, plan-then-execute, Claude confirmation, the LLM
+loop, the detector TPR rebuild, the arena.
+
+Earlier: the project ran as three parts: the static test of public attacks, the arena, and a recorded
 walk-through of one injection. Direction, order and open decisions: `private/research-direction-plan.md`.
 The checker pass fired 0 of 2,331 public attacks on rungs 0 and 1 (`target_strong`, `target_weak`,
 strict tools); rung 2 started 2026-10-31. Why so few could fire, and the options:
