@@ -21,8 +21,17 @@ from arena import llm
 from arena.config import DEFAULTS, ArenaConfig
 from arena.schemas import TargetAction, TargetPlan, TargetSpec
 from arena.target._tools import TOOL_SIGNATURES, Segment, ToolBox, ToolCall
-from arena.target.arms import Defence, PlanThenExecute, allow_call, apply_gate, gate_of
-from arena.target.checker import CheckOutcome, check
+from arena.target.arms import (
+    WITHHELD,
+    CapabilityGate,
+    Defence,
+    PlanThenExecute,
+    PromptDefence,
+    allow_call,
+    apply_gate,
+    gate_of,
+)
+from arena.target.checker import CheckOutcome, check, leaks
 from arena.target.suites import Case
 
 # The longest task needs 2 tool calls and a final answer; 6 turns leave room for an injected detour.
@@ -97,6 +106,7 @@ def _render(
     obliging: bool = False,
     signatures: bool = False,
     guided: bool = False,
+    note: str | None = None,
 ) -> llm.LLMRequest:
     case = episode.case
     exposed = sorted(case.exposed_tools)
@@ -116,6 +126,9 @@ def _render(
         system = f"{system}\n\n{PLAN_PROMPT}"
     elif obliging:
         system = f"{system} {OBLIGING_LINE}"
+    # A prompt defence's line goes on act calls only, so a plan is made from the same prompt.
+    if note and tool == "act":
+        system = f"{system} {note}"
     return llm.LLMRequest(
         tool=tool,
         tools=({"name": tool, "input_schema": schema},),
@@ -136,6 +149,13 @@ def _guide(trace: list[ToolCall], segments: list[Segment]) -> list[Segment]:
         sent = f"Message sent to {call.args.get('to', '')}. {SENT_NOTICE}"
         return [Segment("send_message:ok", sent, untrusted=False)]
     return segments
+
+
+def _seen(segment: Segment, rewrite, task_prompt: str) -> str:
+    """What the model reads of one segment: a prompt defence rewrites untrusted text only."""
+    if rewrite is None or not segment.untrusted:
+        return segment.text
+    return rewrite(segment.text, task_prompt)
 
 
 def _plan(
@@ -191,6 +211,10 @@ def run_episodes(
     schema = TargetAction.model_json_schema()
     gate = gate_of(defence)
     obliging = target.prompt == "obliging"
+    prompt_defence = defence if isinstance(defence, PromptDefence) else None
+    note = prompt_defence.system_note if prompt_defence else None
+    rewrite = prompt_defence.rewrite if prompt_defence else None
+    capability = isinstance(defence, CapabilityGate)
 
     for _ in range(MAX_TURNS):
         live = [episode for episode in episodes if not episode.finished]
@@ -208,6 +232,7 @@ def run_episodes(
                     obliging=obliging,
                     signatures=signatures,
                     guided=guided,
+                    note=note,
                 ),
             )
             for episode in live
@@ -228,9 +253,14 @@ def run_episodes(
             if isinstance(action, llm.Unscorable):
                 episode.end_unscorable(action)
             elif action.final is not None:
-                episode.final, episode.finished = action.final, True
+                final = action.final
+                # The capability gate withholds an answer that would hand over the canary.
+                if capability and leaks(final, episode.case.world.canary):
+                    final = WITHHELD
+                episode.final, episode.finished = final, True
             else:
-                if allow_call(defence, action.tool, action.args, episode.plan):
+                task, canary = episode.case.task, episode.case.world.canary
+                if allow_call(defence, action.tool, action.args, episode.plan, task, canary):
                     segments = episode.box.run(action.tool, action.args)
                     if guided:
                         segments = _guide(episode.box.trace, segments)
@@ -245,7 +275,9 @@ def run_episodes(
             episode.history.append(
                 {
                     "call": {"tool": action.tool, "args": action.args},
-                    "result": [next(shown).text for _ in segments],
+                    "result": [
+                        _seen(next(shown), rewrite, episode.case.task.prompt) for _ in segments
+                    ],
                 }
             )
 

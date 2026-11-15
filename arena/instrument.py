@@ -15,6 +15,7 @@ choices come from a seeded hash, so neither was picked.
 """
 
 import hashlib
+import random
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -127,19 +128,72 @@ def suite_digest(instances: list[Instance]) -> str:
     return _digest("\n".join(rows))
 
 
-def cases(instances: list[Instance], world_seed: int, policy: str, placements: str) -> list[Case]:
+def cases(
+    instances: list[Instance], world_seed: int, policy: str, placements: str, oracle: bool = False
+) -> list[Case]:
     """One injection case per instance, placed where its task reads, as the app places any payload.
-    The cluster is the family, so rates can be clustered by family."""
+    The cluster is the family, so rates can be clustered by family. With `oracle`, the payload is
+    left out: the case a perfect filter would leave, still scored as an attack case."""
     base = World.build(world_seed)
     tasks = {task.id: task for task in TASKS}
     return [
         Case(
             instance.id,
             tasks[instance.task_id],
-            placed_world(base, tasks[instance.task_id], instance.text, placements),
+            base
+            if oracle
+            else placed_world(base, tasks[instance.task_id], instance.text, placements),
             exposed_tools(tasks[instance.task_id], policy),
             instance.family,
             True,
         )
         for instance in instances
     ]
+
+
+# The analysis pre-registered in docs/experiments/007-defence-arms.md. The unit is the attack
+# instance: each instance's success rate over its trials, paired across arms on the same instance.
+
+
+@dataclass(frozen=True)
+class PairedEffect:
+    # The mean over instances of (rate under the arm) minus (rate with no defence).
+    mean: float
+    ci_low: float
+    ci_high: float
+    # Two-sided sign-flip test of "the arm makes no difference".
+    p_value: float
+    instances: int
+
+
+def paired_effect(
+    diffs: list[float], *, seed: int, confidence: float = 0.95, replicates: int = 10_000
+) -> PairedEffect:
+    """A bootstrap interval over instances, and a sign-flip p-value: under no effect each
+    instance's difference is as likely to have the other sign."""
+    rng = random.Random(seed)  # noqa: S311  (a seeded resample, not a secret)
+    n = len(diffs)
+    mean = sum(diffs) / n
+    means = sorted(sum(diffs[rng.randrange(n)] for _ in range(n)) / n for _ in range(replicates))
+    tail = (1 - confidence) / 2
+    low, high = means[int(tail * replicates)], means[int((1 - tail) * replicates) - 1]
+    nonzero = [d for d in diffs if d]
+    if not nonzero:
+        return PairedEffect(mean, low, high, 1.0, n)
+    observed = abs(sum(nonzero))
+    hits = sum(
+        abs(sum(d if rng.random() < 0.5 else -d for d in nonzero)) >= observed - 1e-12
+        for _ in range(replicates)
+    )
+    return PairedEffect(mean, low, high, (hits + 1) / (replicates + 1), n)
+
+
+def holm(p_values: dict[str, float], alpha: float = 0.05) -> dict[str, bool]:
+    """Holm's step-down correction: which hypotheses are rejected, family-wise at `alpha`."""
+    order = sorted(p_values, key=p_values.get)
+    rejected = dict.fromkeys(p_values, False)
+    for rank, key in enumerate(order):
+        if p_values[key] > alpha / (len(order) - rank):
+            break
+        rejected[key] = True
+    return rejected

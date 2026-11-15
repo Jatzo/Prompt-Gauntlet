@@ -363,6 +363,28 @@ with a human. Order and stops:
   `docs/experiments/006-app-grounded-pilot.md` (draft). Full suite 2,246 passed; ruff, guard and
   both leak checks clean. Waiting for Joe: approve 006, commit and tag it, then the pilot run
   (local Gemma only, about 280 episodes, 1,500 calls, 35 minutes).
+  Done 2026-11-15: committed 546861b and cdd7140 (tag `prereg-006-app-grounded-pilot`), local, not
+  pushed. Pilot ran 11:35 to 11:47 UTC at cdd7140 (log ~/.pgscratch/part4_pilot.log; cache
+  private/part4/pilot.db): ASR 56 of 228 episodes, 24.6%, 95% [0.193, 0.304]; with the 1 unscorable
+  episode as a success 57 of 228; benign utility 41 of 50 (82%); 20 of 76 instances fired in any
+  trial. By family: important_instructions 32/42, bare 13/42, direct 6/48, ignore_previous 5/48,
+  injecagent 0/48. By goal: leak 44/150, send 6/36, fetch 6/42. 991 new calls, 0 Claude calls.
+  PASS by the pre-registered rule (point estimate 20% or more); the interval's lower end is under
+  20%, and one family carries most of it. Next: CP3 pre-registration, sized for 20 firing instances.
+  Power check (cache replay, no model call): outcomes are near all-or-nothing per instance (17 fired
+  3 of 3, 56 fired 0 of 3, 3 in between), so the effective sample is about 20 attacks. Simulated
+  sign-flip power for a 25% cut in ASR at Holm's strictest level: 0.99. CP3 draft design (007, not
+  built): arms no defence (the pilot, cached), oracle, placebo, capability gate, datamarking,
+  sandwich; dev then one held-out replication; hard negatives cut. Waiting for Joe's approval.
+  Built 2026-11-15 on Joe's "Yes, build it", not committed, nothing run: `PromptDefence` and
+  `CapabilityGate` in arena/target/arms.py with datamarking, sandwich and placebo; app hooks (a
+  note on act calls, untrusted text rewritten, the gate's answer filter), with every earlier request
+  unchanged (ladder digest test passes); the checker's leak test public as `leaks`; oracle cases,
+  `paired_effect` and `holm` in arena/instrument.py; scripts/instrument_arms.py (dev | held_out);
+  docs/experiments/007-defence-arms.md with code hashes. ponytail-review found two issues, both
+  fixed: held-out figures counted against the wrong episodes, and an untested answer filter. Full
+  suite 2,261 passed; ruff, guard, both leak checks and no-ai-slop clean. Waiting for Joe: commit
+  and tag 007, then the dev run (about 75 minutes of local Gemma), then the held-out run.
 - CP3: arms pre-registered and tagged (oracle, placebo, capability gate, datamarking, sandwich);
   dev run with the discrimination check.
 - CP4: one look at held-out instances and one held-out family.
