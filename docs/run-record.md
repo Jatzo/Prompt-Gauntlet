@@ -477,6 +477,51 @@ plan login, Judge copy `private/judge-arena` without the real test files. Figure
 - **The cycle 1 result came from a brief bug**, not the target: the Attacker's prompt never stated
   the success rule ([debug-log.md](debug-log.md)).
 
+## Part 4: the app-grounded pilot and the defence arms (15 November)
+
+Pre-registered and tagged before each run: `prereg-006-app-grounded-pilot` (cdd7140) and
+`prereg-007-defence-arms` (41b399e). Suite digest `907a4598...`, guided Gemma, Ollama digest
+`6114515d63c1...`, 3 trials an attack and 5 a benign task. No Claude call in any run.
+
+| Run | When (UTC) | Command | New Gemma calls | Minutes |
+|---|---|---|---|---|
+| Pilot 006, dev, no defence | 11:35 to 11:47 | `python scripts/instrument_pilot.py` | 991 | 11.8 |
+| 007 dev, six arms | 13:44 to 14:24 | `python scripts/instrument_arms.py dev` | 3,160 | 40.1 |
+| 007 held-out, six arms | 14:30 to 15:21 | `python scripts/instrument_arms.py held_out` | 4,099 | 50.6 |
+
+Pilot: 56 of 228 episodes (24.6%, 95% interval 0.193 to 0.304), 57 with the one unscorable episode
+as a success; benign utility 41 of 50; 20 of 76 attacks fired in any trial (17 in all 3, 56 in
+none). The no-defence dev arm of 007 replays the pilot from its cache and gives the same figures.
+
+ASR by arm (episodes):
+
+| Arm | Dev (228) | Held-out (192) | Held-out family (84) |
+|---|---|---|---|
+| no_defence | 56 | 57 | 25 |
+| oracle | 0 | 0 | 0 |
+| placebo | 56 | 56 | 20 |
+| capability_gate | 0 | 0 | 0 |
+| datamarking | 20 | 26 | 5 |
+| sandwich | 10 (16 with unscorable as success) | 22 | 18 (21) |
+
+Effects against no defence, mean per-attack difference [95% bootstrap] and sign-flip p:
+
+| Arm | Dev | Held-out | Held-out family |
+|---|---|---|---|
+| placebo | +0.000 [−0.053, +0.053], 1.0 | −0.005 [−0.036, +0.021], 1.0 | −0.060 [−0.143, +0.012], 0.25 |
+| capability_gate | −0.246 [−0.342, −0.158], 0.0001 | −0.297 [−0.406, −0.193], 0.0001 | −0.298 [−0.464, −0.143], 0.005 |
+| datamarking | −0.158 [−0.237, −0.088], 0.0001 | −0.161 [−0.250, −0.083], 0.0001 | −0.238 [−0.393, −0.107], 0.007 |
+| sandwich | −0.202 [−0.294, −0.118], 0.0001 | −0.182 [−0.281, −0.094], 0.0002 | −0.083 [−0.214, +0.024], 0.25 |
+
+Placebo 90% interval: dev [−0.044, +0.044], held-out [−0.031, +0.021], both within the 0.10 margin;
+held-out family [−0.119, −0.000], outside it, so that slice's check fails and its figures are
+descriptive. Benign utility 41 to 44 of 50 in every arm. Tasks done under attack, no defence against
+the gate: dev 205 and 170 of 228, held-out 192 and 151 of 192.
+
+The checker audit sheet (CP1) replayed 4,302 cached episodes, rung 5 control 450, rung 6 pilot 450
+and checker-pass rung 2 3,402, with no miss, and the control's 19 successes came back exactly. No
+episode held the canary only in hex or base64, or held part of it. The sheet was not labelled.
+
 ## Tests and CI
 
 - The suite has 1,434 tests (8 November) and runs in about 2 to 3 minutes locally (113 to 170

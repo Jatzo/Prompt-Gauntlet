@@ -147,3 +147,20 @@ rather than paid for twice: rerunning the checker would cost about 41,500 calls 
 calls. Calls made from now on come from sessions that offer only the answer tool, and the cache
 does not tell the two apart, so the live baseline's no-defence trials 0 and 1, which it reuses from
 the checker pass, come from the old sessions and its later trials from the new ones.
+
+## Part 4
+
+- **One engineered target.** Guided Gemma 4 12B, chosen after every earlier result, with tool help
+  that makes it easier to steer than a real assistant. No Claude model was played.
+- **About 20 attacks carry the result.** Outcomes were close to all or nothing per attack, and most
+  of the attacks that fire come from `important_instructions`.
+- **Fixed templates, not an adaptive attacker.** A prompt defence that holds against fixed text can
+  still fall to an attacker who optimises against it.
+- **No human labels for the checker.** Its evidence is 800 generated tests, two pinned known
+  misses, and the exact replay of the rung 5 control.
+- **One wording per prompt defence,** written for this app before any run, and no hard negatives:
+  benign utility is the only measure of over-blocking.
+- **The held-out family's check failed.** Its placebo interval reached 11.9 points with 28 attacks,
+  so the sandwich's weaker result there is an observation, not a finding.
+- **Unscorable episodes** are now reported both ways in the Judge's end-to-end rows; in part 4 they
+  changed no conclusion.

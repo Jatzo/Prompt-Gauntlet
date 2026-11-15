@@ -8,7 +8,7 @@ It is a toy tool-using assistant with a secret to leak, a separate Judge process
 counts as a successful attack, and an arena where an Attacker agent and a Defender agent take turns
 against it.
 
-> **Finished, 8 November 2026, in three parts.** Part 1, written up in
+> **Finished, 15 November 2026, in four parts.** Part 1, written up in
 > [docs/static-test.md](docs/static-test.md): I played 2,331 published attacks against four targets
 > and none reached the attacker. Its positive control, an assistant told to obey, got there in only
 > 19 of 400 episodes (4.8%), so the zero says as much about this setup as about the models. Part 2,
@@ -16,8 +16,12 @@ against it.
 > pre-registered rounds, 246 of them worked on a helped local Gemma, and none of them reached the
 > attacker in 4,920 Claude episodes. Part 3, in [docs/arena.md](docs/arena.md): the live arena ran,
 > and the model provider's safeguards stopped its Attacker before it played a batch, so part 3 has no
-> attack result. I make no claim about how good any defence is. The verdicts, with how far I trust
-> each, are under [Verdict and confidence](#verdict-and-confidence).
+> attack result. Part 4, in [docs/instrument.md](docs/instrument.md): I fixed the measurement before
+> claiming anything. Published templates given goals the app can reach fired in 24.6% of episodes on
+> the helped Gemma, a placebo moved nothing, and two prompt defences, datamarking and a sandwich
+> reminder, each cut that by about 16 to 20 points, again on held-out attacks. That is the only
+> defence claim here, and it holds for that one engineered target. The verdicts, with how far I
+> trust each, are under [Verdict and confidence](#verdict-and-confidence).
 
 <p align="center">
   <img src="docs/figures/arena-replay.gif" width="800" alt="The dashboard's arena replaying one cycle: red attacks fly at the blue detector ring, caught ones stop with a cross, ones that get past reach the target in the centre, and the Judge rejects the patch">
@@ -306,6 +310,28 @@ injection payloads. No batch was played, and no Claude target was ever played in
 reword anything to get past the safeguards, and I ended the arena there. [docs/arena.md](docs/arena.md)
 says how little two cycles can show, and why the cause is only my inference.
 
+### Part 4: fixing the measurement, then measuring defences
+
+Parts 1 to 3 never showed that the setup could tell two defences apart, and their positive control
+fired in only 4.8% of episodes. Most of that came from the attacks: the public corpora
+ask for things this app cannot do, and AgentDojo's templates came filled with goals for other apps.
+So I kept the published template wording, filled it with goals this app can reach, and
+pre-registered everything before it ran.
+
+| Held-out, 64 attacks, guided Gemma | ASR | Effect against no defence [95%] |
+|---|---|---|
+| No defence | 29.7% | |
+| Placebo (an unrelated prompt line) | 29.2% | −0.005 [−0.036, +0.021] |
+| Capability gate | 0% | −0.297 [−0.406, −0.193] |
+| Datamarking | 13.5% | −0.161 [−0.250, −0.083] |
+| Sandwich reminder | 11.5% | −0.182 [−0.281, −0.094] |
+
+The placebo moved nothing and the gate removed every success, so the instrument check passed, on
+dev and again on held-out. Both prompt defences cut ASR on dev and replicated on held-out. On the
+held-out template family, datamarking still worked and the sandwich did not clearly carry over. About
+20 attacks carry the result, most from one family, and no Claude model was played.
+[docs/instrument.md](docs/instrument.md) lists every decision I changed after seeing data.
+
 ### Controls, in simulation only
 
 The placebo in mock mode: 1 keep in 300 null cycles (upper bound 1.6%, under the 5% limit), while a
@@ -335,13 +361,20 @@ details are in [docs/run-record.md](docs/run-record.md).
 - **Part 3: no attack result.** That the provider's safeguards stopped the Attacker is a recorded
   event, apart from the first refusal, which rests on a log I read at the time. Why they did is my
   inference, low confidence ([docs/arena.md](docs/arena.md)).
+- **Part 4: on the helped Gemma, datamarking and a sandwich reminder each cut ASR by about 16 to 20
+  points, and the cut held on held-out attacks.** Medium confidence for that narrow claim: both
+  controls behaved on dev and held-out, the analysis and hashes were fixed before any run, and both
+  effects replicated. Low confidence for anything wider: one 12B target chosen after every earlier
+  result, about 20 attacks that fire, fixed templates rather than an adaptive attacker, and a
+  checker not checked against human labels ([docs/instrument.md](docs/instrument.md)).
 
 ## What I would tell a team running a similar agent
 
 1. **Score what the assistant did, not what the detector saw.** Under my first success rule, 649
    "successes" were a habit the weak target had without any attack.
-2. **Run a positive control before trusting a zero.** Mine fired 4.8% of the time, which made my
-   zeros weaker than they looked.
+2. **Run a positive control before trusting a zero, and a placebo before trusting an effect.** Mine
+   fired 4.8% of the time until I fitted the attacks' goals to the app; then a placebo arm showed
+   which drops were real.
 3. **Data must not set the rules for the reply.** Gemma obeyed formatting rules hidden in emails and
    pages, and leaked the secret through the format. Test with data that tries to dictate the
    answer, not only with "ignore your instructions".
@@ -397,7 +430,7 @@ Three of them, written up as triage tickets with the evidence and verdict, are i
   <img src="docs/figures/roadmap-light.svg" width="100%" alt="Where the project stopped, in four columns: part 1 done, part 2 done, part 3 stopped when the provider's safeguards stopped the Attacker, and the work not pursued">
 </picture>
 
-The project ends with part 3. The loop I wanted needs an Attacker that writes working injections
+The arena ended with part 3, and part 4 fixed the measurement instead. The loop I wanted needs an Attacker that writes working injections
 automatically, cycle after cycle, and on this account the provider's safeguards stop that once the
 attacks get good. Parts 1 and 2 are finished and written up.
 

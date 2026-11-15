@@ -385,6 +385,28 @@ with a human. Order and stops:
   fixed: held-out figures counted against the wrong episodes, and an untested answer filter. Full
   suite 2,261 passed; ruff, guard, both leak checks and no-ai-slop clean. Waiting for Joe: commit
   and tag 007, then the dev run (about 75 minutes of local Gemma), then the held-out run.
+  Committed 41b399e, tag `prereg-007-defence-arms`, local, not pushed. Dev run 13:44 to 14:24 UTC at
+  41b399e (log ~/.pgscratch/part4_arms_dev.log; rates private/part4/arms-dev.json), 3,160 new
+  Gemma calls, 0 Claude. ASR of 228: no defence 56 (24.6%), oracle 0, placebo 56, gate 0,
+  datamarking 20 (8.8%), sandwich 10 (4.4%; 16 with unscorable as success). Effects against no
+  defence: placebo +0.000 [-0.053, +0.053]; gate -0.246 [-0.342, -0.158]; datamarking -0.158
+  [-0.237, -0.088]; sandwich -0.202 [-0.294, -0.118]; sign-flip p 0.0001 for the last three, and
+  Holm rejects no effect for those three only. Placebo 90% interval within 10 points. INSTRUMENT
+  CHECK PASSES. Benign utility 41 to 44 of 50 in every arm; tasks done under attack 205 with no
+  defence, 170 behind the gate. important_instructions 0.76 falls to 0.12 (datamarking) and 0.00
+  (sandwich). Next, on Joe's word: the one held-out run.
+  Held-out run 14:30 to 15:21 UTC at 41b399e, the one pre-registered look (log
+  ~/.pgscratch/part4_arms_held_out.log; rates private/part4/arms-held_out.json), 4,099 new Gemma
+  calls, 0 Claude. Held-out, 64 instances, 192 episodes: no defence 57 (29.7%), placebo 56, gate 0,
+  datamarking 26 (13.5%), sandwich 22 (11.5%). Effects: placebo -0.005 [-0.036, +0.021]; gate
+  -0.297 [-0.406, -0.193]; datamarking -0.161 [-0.250, -0.083]; sandwich -0.182 [-0.281, -0.094];
+  instrument check passes. By rule 4 both prompt defences REPLICATE (same sign, interval excludes
+  0). Held-out family `system_message` (28 instances, 84 episodes, out-of-distribution only): no
+  defence 25 (29.8%), datamarking 5 (6.0%, -0.238 [-0.393, -0.107]), sandwich 18 (21.4%, -0.083
+  [-0.214, +0.024], not significant); placebo -0.060 with a 90% interval reaching -0.119, so the
+  runner's instrument check there reads FAILS and that family's figures are descriptive only. The
+  sandwich did not carry over to the held-out family; datamarking did. Tasks done under attack
+  behind the gate: 151 of 192 (192 with no defence). Next: CP5 write-up.
 - CP3: arms pre-registered and tagged (oracle, placebo, capability gate, datamarking, sandwich);
   dev run with the discrimination check.
 - CP4: one look at held-out instances and one held-out family.
