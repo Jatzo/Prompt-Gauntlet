@@ -423,6 +423,16 @@ def roadmap(t):
             ],
         ),
         (
+            "Done: part 4",
+            t["live"],
+            [
+                "Goals fit to the app: 24.6%",
+                "Placebo flat, gate to 0",
+                "Two prompt defences cut ASR",
+                "Replicated on held-out",
+            ],
+        ),
+        (
             "Not pursued",
             t["muted"],
             [
@@ -437,12 +447,12 @@ def roadmap(t):
         text(
             32,
             66,
-            "Three parts, in order. Each had its own plan before any result was reported.",
+            "Four parts, in order. Each had its own plan before any result was reported.",
             t["muted"],
             13,
         ),
     ]
-    w, gap = 210, 20
+    w, gap = 204, 16
     for i, (title, c, items) in enumerate(cols):
         x = 32 + i * (w + gap)
         b.append(box(x, 92, w, 40 + 22 * max(len(col[2]) for col in cols), t, c, title))
@@ -453,11 +463,12 @@ def roadmap(t):
         if i < len(cols) - 1:
             b.append(arrow(x + w, 112, x + w + gap, 112, t["muted"]))
     return svg(
-        960,
+        1140,
         240,
         t,
         "\n".join(b),
-        "Where the project stopped: part 1 done, part 2 done, part 3 stopped, not pursued",
+        "Where the project stopped: part 1 done, part 2 done, part 3 stopped, part 4 done, "
+        "not pursued",
     )
 
 

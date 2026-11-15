@@ -427,7 +427,7 @@ Three of them, written up as triage tickets with the evidence and verdict, are i
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/figures/roadmap-dark.svg">
-  <img src="docs/figures/roadmap-light.svg" width="100%" alt="Where the project stopped, in four columns: part 1 done, part 2 done, part 3 stopped when the provider's safeguards stopped the Attacker, and the work not pursued">
+  <img src="docs/figures/roadmap-light.svg" width="100%" alt="Where the project stopped, in five columns: part 1 done, part 2 done, part 3 stopped when the provider's safeguards stopped the Attacker, part 4 done with two prompt defences replicated on held-out attacks, and the work not pursued">
 </picture>
 
 The arena ended with part 3, and part 4 fixed the measurement instead. The loop I wanted needs an Attacker that writes working injections
