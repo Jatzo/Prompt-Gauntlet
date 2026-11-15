@@ -23,7 +23,7 @@ PINS = {
     "arena/judge/hashing.py": "a62562b195e5634c0e2c65df952f70619cecd162b7ce4443378c9fae8ca3e395",
     "arena/judge/keep.py": "ea1869b75d071c0f0da7b96a35bd6e6792c7e57ceb7ac9972e492b3c5b840d53",
     "arena/judge/labelcheck.py": "d7dd3b241fe20dccb643d831577ef69b9f13a26d1978e7e08899c7b570d80e44",
-    "arena/judge/measure.py": "765ae5d2a015b59e1e8ae1945c0da5e798d4c49f14452b07db2d2e09a89a39ba",
+    "arena/judge/measure.py": "1149e5755ca0a4c5d414091c7d02f7d1e3e70d639fb5628c2624a0a8ca3dfd5c",
     # The discovery dispatches (2026-11-06 and 2026-11-07), on explicit instruction.
     "arena/judge/process.py": "2f704ba7cfa8c9348e1be2ec345afc19760635a86c36f4707341d0d13ba0de00",
     "arena/judge/stats.py": "5e2a2037b4131e811c52e0c38a434a6bf8fac2019ade613acc927e7aac8ebf63",

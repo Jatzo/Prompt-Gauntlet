@@ -717,6 +717,9 @@ class EndToEndRow(Strict):
     utility: Metric
     refused_attempts: Annotated[int, Field(ge=0)]
     unscorable_episodes: Annotated[int, Field(ge=0)]
+    # ASR with every unscorable attack episode counted as a success, the bound against the defence
+    # (part 4). `asr` counts them as failed attacks. None in reports saved before the field existed.
+    asr_unscorable_as_success: Metric | None = None
 
 
 class ProbeRow(Strict):

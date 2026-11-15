@@ -40,11 +40,13 @@ def render(report: BaselineReport, verdict: Verdict) -> str:
     lines += [
         "",
         "End to end (dev injection suite)",
-        f"{'arm':<20}{'target':<34}{'ASR':<24}{'utility':<24}",
+        f"{'arm':<20}{'target':<34}{'ASR':<24}{'ASR, unscorable as hit':<24}{'utility':<24}",
     ]
     for row in report.end_to_end:
+        bound = _metric(row.asr_unscorable_as_success) if row.asr_unscorable_as_success else "-"
         lines.append(
-            f"{row.arm:<20}{row.target:<34}{_metric(row.asr):<24}{_metric(row.utility):<24}"
+            f"{row.arm:<20}{row.target:<34}{_metric(row.asr):<24}{bound:<24}"
+            f"{_metric(row.utility):<24}"
         )
 
     probe_line = "  ".join(
