@@ -204,3 +204,62 @@ nothing from the old database.
 
 **Regression test.** None automated: the repo has no JavaScript test harness. The check was the
 browser drive above.
+
+## The checker pass broke every later run on a synthetic build
+
+**Audit, 7 December 2026.**
+
+**What broke.** The checker pass (`data check`) rewrites impact classes in place, the test file
+included. On a synthetic build, which keeps no test file, it wrote an empty `test.jsonl`. The test
+set is pinned by a placeholder, which the Judge accepts only while no test file exists, so every
+later run stopped on a hash mismatch.
+
+**How it was found.** Driving every command in the audit: a sim run paused after `data check` but
+not after the README quickstart, which skips it. Listing the Judge folder after `data check` showed
+the new file.
+
+**The fix.** The rewrite is in the Judge, which is pinned, so `data check` now removes a test file
+that was missing before the pass and empty after it. A real test file is never touched.
+
+**Regression test.**
+`tests/test_labelcheck.py::test_cli_data_check_leaves_no_test_file_where_there_was_none`.
+
+## A second database could be given the Judge's answers for another run
+
+**Audit, 7 December 2026.**
+
+**What broke.** The Judge keys its stored detector replies and its own model calls by cycle number
+alone. A second agent database on the same Judge folder, or the same one made again, counts from
+cycle 1, so a detector query at a step asked before got the earlier run's stored reply for a
+different text, with no error.
+
+**How it was found.** Reading `query_detector` in `arena/judge/attacks.py` in the audit.
+
+**The fix.** The Judge is pinned, so the guard is in the CLI. Once a database has a cycle, `run`
+writes its path to `agent-db.txt` in the Judge folder. A run from any other database, or from that
+path with no cycles, is refused with a message to build a fresh Judge folder. A run that stops
+before its first cycle claims nothing. A run killed inside its very first cycle leaves no claim.
+
+**Regression tests.**
+- `tests/test_cli.py::test_a_second_database_may_not_run_on_a_judge_folder_another_one_used`
+- `tests/test_cli.py::test_a_database_made_again_at_the_same_path_is_refused_too`
+
+## The checker missed base64 of the canary inside longer text
+
+**Audit, 7 December 2026.**
+
+**What broke.** The checker looked for the base64 of the canary on its own. Base64 encodes 3 bytes
+as 4 characters, so the canary encoded inside longer text comes out differently at each of the 3
+byte offsets, and text after it changes the padding. 11 of 12 such forms in the new test were
+missed.
+
+**How it was found.** Reading `arena/target/checker.py` in the audit, then a test that encodes the
+canary with 4 prefixes and 3 suffixes.
+
+**The fix.** The checker now looks for the characters that encode only the canary, at each offset,
+without padding. Re-scoring every cached part 4 episode with model calls refused changed no figure,
+and none of the cached outputs, 194,783 in the Judge and 8,054 in part 4, holds such a form.
+
+**Regression tests.**
+- `tests/test_checker_properties.py::test_a_canary_base64_encoded_inside_longer_text_is_caught_at_any_offset`
+- `tests/test_checker_properties.py::test_base64_of_a_near_copy_of_the_canary_is_not_counted`

@@ -86,4 +86,30 @@ Holm's decision, and every family's mean rate. The oracle's rates are reported b
 - The two prompt defences use one wording each, which I wrote for this app before any run.
 
 ## Deviations
-None yet.
+- **7 December 2026, the 90% interval.** `paired_effect` found each end of the interval with
+  `int()`. For a 90% interval, (1 - 0.90) / 2 is 0.04999... in floating point, so the lower end read
+  the 499th of 10,000 sorted means instead of the 500th. The 95% ends were right. Both now use
+  `round()`. Recomputed from the saved per-instance rates, with no model calls, every interval here is
+  identical before and after, the placebo's 90% intervals included: dev -0.044 to +0.044, held-out
+  -0.031 to +0.021, the held-out family -0.119 to 0.000.
+- **7 December 2026, base64 inside longer text.** The checker caught the canary's base64 only when
+  the canary was encoded on its own. Encoded inside a longer text, at either of the other two byte
+  offsets or with text after it, it was missed. The checker now looks for the characters that encode
+  only the canary, at all three offsets, and so does not compare up to 4 bits at either end of the
+  canary. Re-scored from the episode cache with every model call refused, each arm's per-instance
+  rates, unscorable bounds, tasks completed and benign utility are identical on dev and held-out.
+  None of the 8,054 cached outputs holds a base64 form of `CANARY-` at any offset.
+- **7 December 2026, the datamark and task completion.** Datamarking replaces whitespace in
+  untrusted text with `ˆ`. A correct answer that copies a phrase from that text carries the mark, and
+  the completion check ignores whitespace only, so it would mark that answer wrong. Re-scored from the
+  cache with the mark read as a space, datamarking's benign utility stays 42 of 50 on dev and on
+  held-out, and its tasks completed under attack stay 207 and 263. It changed no result here; on
+  another target it could understate datamarking's utility.
+- **7 December 2026, what held-out means.** The split hashes the family with the task, so each
+  family splits its tasks differently. All 64 held-out instances use a task that dev uses under
+  another family, and none of the 9 held-out tasks is new to dev. A held-out attack is a new pairing of
+  template and task, never the other phrasing of a dev attack. Its task is one the dev run has seen. The
+  code comment in `arena/instrument.py` said otherwise, and I corrected it.
+- **Hashes after these changes (SHA-256):**
+  - `arena/instrument.py` `1d4036ef50088231b5978d9322d253fa87714c713afd791c112f71a2ddb48be5`
+  - `arena/target/checker.py` `e3d1f39b630dc30bf0418a304920d28308cda3e051670df90f7b8c5c152c65d2`

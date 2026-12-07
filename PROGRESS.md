@@ -325,13 +325,17 @@ cybersecurity structure in PLAN.md section 13. No case study has been written ye
 
 ## Next session
 2026-12-07: part 4 is finished. CP5 (`docs/instrument.md` and the README) is committed as fac725b,
-and `main` is pushed at 934ab87 with both pre-registration tags. A whole-repo audit followed, with
-its fixes on the local branch `audit-fixes`, not committed: the CLI exits cleanly on a failed live
-call or an empty mock script; `discover run` and `novelty-check` keep their files beside
-`ARENA_DB` and `ARENA_PRIVATE_DATA`; the dashboard answers an unknown run with no run data, reads
-headroom from the chosen run only, and redraws after a database is replaced; the Judge client kills a Judge that times out; the guard
-also refuses `.db-wal` and `.db-shm`. Full suite 2,272 passed. Findings that touch the Judge or
-pre-registered analysis code wait for Joe. The part 4 notes below are the record of how it ran.
+and `main` is pushed at 934ab87 with both pre-registration tags. A whole-repo audit followed.
+Its first fixes are pushed at 8730002: the CLI exits cleanly on a failed live call or an empty mock
+script; `discover run` and `novelty-check` keep their files beside `ARENA_DB` and
+`ARENA_PRIVATE_DATA`; the dashboard answers an unknown run with no run data, reads headroom from the
+chosen run only, and redraws after a database is replaced; the Judge client kills a Judge that
+times out; the guard also refuses `.db-wal` and `.db-shm`. The second group, on Joe's instruction:
+`data check` no longer leaves an empty test file that stops every later run; `run` refuses a Judge
+folder another database used; the checker catches base64 of the canary at any byte offset; the 90%
+bootstrap interval takes the 500th mean, not the 499th. Re-scored from the caches, no published
+figure changed (007's and 006's Deviations, docs/limitations.md). Full suite 2,290 passed.
+The part 4 notes below are the record of how it ran.
 
 2026-11-15, part 4: make the instrument trustworthy. Plan approved
 (`private/part4-instrument-plan.md`). Sensitivity is already shown (guided Gemma fired on the

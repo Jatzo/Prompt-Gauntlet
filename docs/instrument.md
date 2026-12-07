@@ -61,7 +61,8 @@ wrong backend name. Corrected the same day.
   paired only with tasks whose tools can reach it.
   - 168 instances. `system_message` is held out whole by a seeded hash.
   - In each other family, half the tasks are dev and half held-out: dev 76, held-out 64,
-    out-of-distribution 28.
+    out-of-distribution 28. Each family splits its tasks differently, so every held-out task is
+    also a dev task under another family.
 - **Six defence arms** (`arena/target/arms.py`):
   - **No defence.**
   - **An oracle** with the payload removed.

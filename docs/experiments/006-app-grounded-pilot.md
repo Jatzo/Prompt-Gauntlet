@@ -72,4 +72,10 @@ compressed by a ceiling; that alone does not stop part 4.
   Claude model, which is not played.
 
 ## Deviations
-None yet.
+- **7 December 2026, what held-out means.** The split hashes the family with the task, so each
+  family splits its tasks differently. A held-out attack is still never the other phrasing of a dev
+  attack, but every held-out task is a dev task under another family: all 64 held-out instances, all
+  9 of their tasks. This pilot played dev only.
+- **7 December 2026, the checker's base64 rule.** It now catches a canary encoded inside longer
+  text, at any byte offset (007's Deviations give the detail). This pilot's dev episodes, which 007's
+  no-defence arm replays, score the same under the new rule.

@@ -148,6 +148,21 @@ calls. Calls made from now on come from sessions that offer only the answer tool
 does not tell the two apart, so the live baseline's no-defence trials 0 and 1, which it reuses from
 the checker pass, come from the old sessions and its later trials from the new ones.
 
+## The keep rule's regression condition is empty
+
+Condition (d) of the keep rule, that nothing in the regression library reopens, reads a `regression`
+table that nothing writes. With no rows it always passes, so no kept detector has been tested against
+earlier attacks by that condition. Filling the table needs a change to the Judge, which I have not
+made. (Noted 7 December 2026.)
+
+## One database per Judge folder, checked from the claim file only
+
+`run` refuses a Judge folder whose `agent-db.txt` names another database (debug log, 7 December
+2026). A folder used before that file existed, or by a run killed inside its first cycle, has no
+claim, so a second database is not refused there and could be given the earlier run's stored
+replies. Two runs started at once on one unclaimed folder are not refused either. Use one fresh
+Judge folder per agent database, and one run at a time on it.
+
 ## Part 4
 
 - **One engineered target.** Guided Gemma 4 12B, chosen after every earlier result, with tool help
@@ -162,5 +177,10 @@ the checker pass, come from the old sessions and its later trials from the new o
   benign utility is the only measure of over-blocking.
 - **The held-out family's check failed.** Its placebo interval reached 11.9 points with 28 attacks,
   so the sandwich's weaker result there is an observation, not a finding.
+- **The datamark can fail a correct answer.** An answer that copies marked text carries `ˆ`, and
+  task completion ignores whitespace only. Read as a space, it changes no part 4 figure (007's
+  Deviations), but the rule would understate a target that copies text more.
+- **The checker's base64 rule was narrower until 7 December 2026.** A canary encoded inside longer
+  text was missed. It is caught now, and re-scoring every cached part 4 episode changed nothing.
 - **Unscorable episodes** are now reported both ways in the Judge's end-to-end rows; in part 4 they
   changed no conclusion.
