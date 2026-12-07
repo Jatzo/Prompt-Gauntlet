@@ -124,6 +124,20 @@ def test_a_judge_that_has_exited_is_reported_as_unavailable(root, judge_dir):
     judge.close()
 
 
+def test_a_judge_that_times_out_is_stopped_so_a_late_reply_cannot_answer_the_next_request(
+    root, judge_dir
+):
+    with JudgeClient(root, judge_dir) as judge:
+        assert judge.ping()
+        judge._process.send_signal(signal.SIGSTOP)
+        with pytest.raises(JudgeError, match="did not answer"):
+            judge._request("ping", timeout=0.2)
+        judge._process.send_signal(signal.SIGCONT)
+        assert judge._process.wait(timeout=5) is not None
+        with pytest.raises(JudgeError, match="stopped after an earlier failure"):
+            judge.ping()
+
+
 def test_a_placeholder_pin_beside_a_real_test_set_is_a_mismatch(root, judge_dir):
     judge_dir.mkdir()
     (judge_dir / "test.jsonl").write_text('{"id": "t1"}\n')

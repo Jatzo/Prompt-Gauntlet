@@ -5,6 +5,7 @@ validated against a schema that forbids extra fields, so a per-sample field coul
 even if the Judge sent one.
 """
 
+import contextlib
 import ctypes
 import json
 import os
@@ -104,6 +105,9 @@ class JudgeClient:
         )
         self._timeout = timeout_seconds
         self._next_id = 0
+        # Set when a request times out. The Judge is killed then, because its late reply would
+        # otherwise be read as the answer to the next request.
+        self._failed: str | None = None
         # Replies are read on a thread so a hung Judge times out instead of blocking for ever.
         self._replies: queue.Queue[str] = queue.Queue()
         threading.Thread(target=self._read_replies, daemon=True).start()
@@ -115,10 +119,9 @@ class JudgeClient:
         self.close()
 
     def close(self) -> None:
-        try:
+        # A Judge that has already exited raises here; there is nothing left to tell it.
+        with contextlib.suppress(BrokenPipeError):
             self._process.stdin.close()
-        except BrokenPipeError:
-            pass  # The Judge has already exited; there is nothing left to tell it.
         try:
             self._process.wait(timeout=10)
         except subprocess.TimeoutExpired:
@@ -131,6 +134,8 @@ class JudgeClient:
         self._replies.put("")  # end of output: the Judge has exited
 
     def _request(self, method: str, timeout: float | None = None, **params) -> dict:
+        if self._failed:
+            raise JudgeError(f"The Judge was stopped after an earlier failure: {self._failed}")
         self._next_id += 1
         line = json.dumps({"id": self._next_id, "method": method, "params": params})
         try:
@@ -141,7 +146,9 @@ class JudgeClient:
             raise JudgeError(f"The Judge process is not reachable: {error}") from error
         except queue.Empty as error:
             waited = timeout or self._timeout
-            raise JudgeError(f"The Judge did not answer {method} in {waited}s.") from error
+            self._failed = f"The Judge did not answer {method} in {waited}s."
+            self._process.kill()
+            raise JudgeError(self._failed) from error
         if not reply_line:
             raise JudgeError("The Judge process closed without replying.")
         try:

@@ -471,8 +471,7 @@ class Orchestrator:
             try:
                 batch = attacker.run(cycle_id, view, CyclePorts(self, cycle_id, judge_query))
             except llm.ContentRefused as refused:
-                # Live cycle 2 exited here. Earlier turns are stored, so a resume repeats only the
-                # refused request.
+                # Earlier turns are stored, so a resume repeats only the refused request.
                 raise AgentRefused(
                     "The provider's safeguards refused the Attacker's request: resume to ask"
                     " again, or stop the run.",
@@ -560,7 +559,8 @@ class Orchestrator:
         try:
             return self._screen(run_id, cycle_id, attacks, backend, skipped)
         except JudgeError as error:
-            # Findings are an add-on: a fault in them is recorded, and the cycle goes on.
+            # Findings are an add-on: a fault in them is recorded, and the cycle goes on. A timeout
+            # stops the Judge, so then the cycle pauses at its next Judge step.
             return Findings(skipped=skipped, error=str(error)[:500])
 
     def _screen(
