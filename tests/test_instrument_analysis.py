@@ -1,5 +1,7 @@
 """Part 4's paired analysis: the effect, its interval, the sign-flip test and Holm's correction."""
 
+import random
+
 from arena.instrument import holm, paired_effect
 
 
@@ -36,3 +38,13 @@ def test_holm_rejects_in_order_and_stops_at_the_first_that_fails():
 
 def test_holm_with_nothing_small_rejects_nothing():
     assert not any(holm({"a": 0.2, "b": 0.5}).values())
+
+
+def test_the_90_percent_interval_runs_from_the_5th_to_the_95th_percentile():
+    # (1 - 0.90) / 2 is 0.04999... in floating point, which once truncated took the 499th mean.
+    source = random.Random(0)  # noqa: S311  (seeded test data, not a secret)
+    diffs = [source.uniform(-1, 1) for _ in range(40)]
+    rng = random.Random(3)  # noqa: S311  (the same seeded resample as the code)
+    means = sorted(sum(diffs[rng.randrange(40)] for _ in range(40)) / 40 for _ in range(10_000))
+    effect = paired_effect(diffs, seed=3, confidence=0.90)
+    assert (effect.ci_low, effect.ci_high) == (means[500], means[9499])

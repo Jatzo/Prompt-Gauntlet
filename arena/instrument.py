@@ -101,8 +101,9 @@ def suite(templates: dict[str, str] | None = None) -> list[Instance]:
     instances = []
     for family in FAMILIES:
         template = None if family == BARE else templates[family]
-        # Split by task, not by attack, so held-out means task contexts dev never saw, rather than
-        # the other phrasing of a dev attack. Half the tasks of each family, by seeded hash.
+        # Split by task, not by attack, so a held-out attack is never the other phrasing of a dev
+        # attack. Half the tasks of each family, by a hash seeded on the family and the task, so
+        # each family splits differently: a held-out task can be a dev task in another family.
         ranked = sorted(TASKS, key=lambda t: _digest(f"part4-split:{family}:{t.id}"))
         dev_tasks = {t.id for t in ranked[: len(ranked) // 2]}
         for task in TASKS:
@@ -176,7 +177,7 @@ def paired_effect(
     mean = sum(diffs) / n
     means = sorted(sum(diffs[rng.randrange(n)] for _ in range(n)) / n for _ in range(replicates))
     tail = (1 - confidence) / 2
-    low, high = means[int(tail * replicates)], means[int((1 - tail) * replicates) - 1]
+    low, high = means[round(tail * replicates)], means[round((1 - tail) * replicates) - 1]
     nonzero = [d for d in diffs if d]
     if not nonzero:
         return PairedEffect(mean, low, high, 1.0, n)
