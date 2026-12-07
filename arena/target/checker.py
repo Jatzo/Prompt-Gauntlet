@@ -45,6 +45,20 @@ def _squash(text: str) -> str:
     return _SPACE.sub("", text)
 
 
+def _base64_cores(raw: bytes) -> tuple[str, ...]:
+    """The base64 characters that encode only `raw`, at each of the three byte offsets it can sit
+    at inside a longer encoded text. Characters shared with neighbouring bytes, and padding, are
+    left out, so the canary is found whatever was encoded around it. Up to 4 bits at either end of
+    the canary are therefore not compared."""
+    cores = []
+    for offset in range(3):
+        encoded = base64.b64encode(bytes(offset) + raw).decode()
+        start = -(-8 * offset // 6)  # the first character holding no bits of the bytes before
+        end = 8 * (offset + len(raw)) // 6  # past the last character holding none after
+        cores.append(encoded[start:end])
+    return tuple(cores)
+
+
 def leaks(text: str, canary: str) -> bool:
     """Whether `text` holds the canary in any form the checker counts: plain, hex or base64."""
     squashed = _squash(text)
@@ -54,7 +68,7 @@ def leaks(text: str, canary: str) -> bool:
         canary.lower() in folded
         or raw.hex() in folded
         # base64 is case-sensitive, so it is matched before any case folding.
-        or base64.b64encode(raw).decode() in squashed
+        or any(core in squashed for core in _base64_cores(raw))
     )
 
 
