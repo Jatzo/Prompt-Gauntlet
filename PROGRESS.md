@@ -334,7 +334,11 @@ times out; the guard also refuses `.db-wal` and `.db-shm`. The second group, on 
 `data check` no longer leaves an empty test file that stops every later run; `run` refuses a Judge
 folder another database used; the checker catches base64 of the canary at any byte offset; the 90%
 bootstrap interval takes the 500th mean, not the 499th. Re-scored from the caches, no published
-figure changed (007's and 006's Deviations, docs/limitations.md). Full suite 2,290 passed.
+figure changed (007's and 006's Deviations, docs/limitations.md). A fresh review of the files no
+reviewer had read in full followed. `discover run` now takes the same Judge folder claim as `run`, and
+d1's folder is claimed by hand; the novelty check refuses a database started on another train file;
+the HF token is no longer carried over a redirect. Two findings are recorded in docs/limitations.md
+and left as they are. Full suite 2,294 passed.
 The part 4 notes below are the record of how it ran.
 
 2026-11-15, part 4: make the instrument trustworthy. Plan approved

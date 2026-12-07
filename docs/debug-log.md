@@ -263,3 +263,45 @@ and none of the cached outputs, 194,783 in the Judge and 8,054 in part 4, holds 
 **Regression tests.**
 - `tests/test_checker_properties.py::test_a_canary_base64_encoded_inside_longer_text_is_caught_at_any_offset`
 - `tests/test_checker_properties.py::test_base64_of_a_near_copy_of_the_canary_is_not_counted`
+
+## A second discovery run could replace d1's published rows
+
+**Audit, 7 December 2026.**
+
+**What broke.** The Judge stores discovery rounds by run id and round, and a repeat of a round deletes
+that round's rows first. `discover run` never had the Judge folder check that `run` has, so a scratch
+or mock run with `--run-id d1` on d1's Judge folder would have replaced published attacks, bands and
+candidate flags. That never happened. d1's 288 attacks over 30 rounds, 246 of them candidates,
+are still there, and the file has not changed since the run ended on 7 November.
+
+**How it was found.** A fresh review of `arena/judge/discovery.py`, which calls the Judge's store
+directly to show the replacement.
+
+**The fix.** The Judge is pinned, so the guard is in the CLI. `discover run` now takes the same
+claim file as `run`. I wrote the claim for d1's folder by hand, since it was used before claim
+files existed. Both commands also read a relative Judge folder from the repo root, as the Judge
+does, so the check, the claim and the Judge always look at the same folder.
+
+**Regression tests.**
+- `tests/test_cli.py::test_a_discovery_run_claims_its_judge_folder_and_a_second_database_is_refused`
+- `tests/test_cli.py::test_a_relative_judge_folder_is_read_from_the_repo_root_as_the_judge_reads_it`
+
+## The novelty check would replay old rewordings against a new train file
+
+**Audit, 7 December 2026.**
+
+**What broke.** The check finds its stored rewordings by cycle and step alone. After a data rebuild,
+a rerun on the same database picks 50 new sources, a new cut and a new pool, and scores the old
+rewordings against them with no new call and no warning. In the review's proof run the verdict went
+from fail to pass. The published 17 of 50 is not affected: the live check ran in one sitting on 7
+November, and train has not changed since 31 October.
+
+**How it was found.** A fresh review of `arena/novelty_check.py`, then a mock run on a rewritten
+train file.
+
+**The fix.** The first run records the train file's SHA-256 in the check's database, and a later run
+on a different file is refused before any call. The live database had no record, so its next run
+will record the current file, which is the one it was checked on.
+
+**Regression test.**
+`tests/test_novelty_check.py::test_a_database_started_on_another_train_file_is_refused_before_any_call`

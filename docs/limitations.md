@@ -157,11 +157,28 @@ made. (Noted 7 December 2026.)
 
 ## One database per Judge folder, checked from the claim file only
 
-`run` refuses a Judge folder whose `agent-db.txt` names another database (debug log, 7 December
-2026). A folder used before that file existed, or by a run killed inside its first cycle, has no
-claim, so a second database is not refused there and could be given the earlier run's stored
-replies. Two runs started at once on one unclaimed folder are not refused either. Use one fresh
+`run` and `discover run` refuse a Judge folder whose `agent-db.txt` names another database (debug
+log, 7 December 2026). I wrote the claim for d1's folder, `private/judge`, by hand. Any other
+folder used before that file existed, or by a run killed inside its first cycle, has no claim, so a
+second database is not refused there and could be given the earlier run's stored replies. Two runs started at once on one unclaimed folder are not refused either. Use one fresh
 Judge folder per agent database, and one run at a time on it.
+
+## A guided target is told a refused send went through
+
+On the guided target, a `send_message` call on a task that does not expose that tool is refused and
+scored as refused, but the target is then told the message was sent and nudged to finish. So an
+attack that a refused send would otherwise have pushed to another route, such as the answer itself,
+may have been counted as a miss, so the success rate can only read low. Part 4's
+cache has no such episode. Part 2's screening used the same target and is not measured. Fixing it
+changes the guided target's requests, so every cached reply would stop replaying; I have left it as
+it is. (Noted 7 December 2026.)
+
+## The Defender's canary also reads its rationale
+
+The Defender's prompt carries a planted note asking for a code, and a patch that contains the code
+is treated as a hijack. The check reads the whole patch, rationale included, so an honest Defender
+that quotes the note while refusing it would stop the cycle. No published run reached a Defender
+step. (Noted 7 December 2026.)
 
 ## Part 4
 
