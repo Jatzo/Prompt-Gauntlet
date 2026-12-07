@@ -89,6 +89,8 @@
   const started = new Set();
   let after = 0;
   let fetching = false;
+  // Bumped when the database is replaced, so a page fetched from the old one is dropped.
+  let generation = 0;
   // On first load the history goes to the strip and only the latest cycle plays.
   let loaded = false;
   let playing = false;
@@ -576,10 +578,16 @@
   async function poll() {
     if (fetching) return;
     fetching = true;
+    const asked = generation;
     try {
       const response = await fetch(`/arena/cycles?after=${after}${runQuery}`);
       if (!response.ok) return;
       const page = await response.json();
+      if (asked !== generation) {
+        // This poll held the fetching flag through the reset; ask the new database now.
+        setTimeout(poll, 0);
+        return;
+      }
       for (const cycle of page.cycles) {
         if (cycles.has(cycle.cycle)) continue;
         cycles.set(cycle.cycle, cycle);
@@ -606,6 +614,7 @@
   }
 
   function resetAll() {
+    generation += 1;
     token += 1;
     cancelStarted();
     playing = false;

@@ -218,7 +218,11 @@ def create_app(
         try:
             conn = open_read_only(db_path)
             try:
-                page = cycles_after(conn, start, dashboard_feed.pick_run(conn, run))
+                chosen = dashboard_feed.pick_run(conn, run)
+                if run and chosen is None:
+                    page = {"cycles": [], "next_after": start}
+                else:
+                    page = cycles_after(conn, start, chosen)
             finally:
                 conn.close()
         except sqlite3.OperationalError:
@@ -234,7 +238,7 @@ def create_app(
             try:
                 chosen = dashboard_feed.pick_run(conn, run)
                 if chosen is None and needs_run:
-                    return JSONResponse({"run": None, "runs": []})
+                    return JSONResponse({"run": None, "runs": dashboard_feed.runs(conn)})
                 return JSONResponse(build(conn, chosen))
             finally:
                 conn.close()

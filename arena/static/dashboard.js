@@ -79,6 +79,8 @@
 
   const cycles = new Map();
   let after = 0;
+  // Bumped when the database is replaced, so a page fetched from the old one is dropped.
+  let generation = 0;
   const techniqueFilter = $("filter-technique");
   const outcomeFilter = $("filter-outcome");
   const agentFilter = $("filter-agent");
@@ -139,7 +141,9 @@
   async function pollCycles() {
     try {
       const run = RUN ? `&run=${encodeURIComponent(RUN)}` : "";
+      const asked = generation;
       const page = await getJson(`/arena/cycles?after=${after}${run}`);
+      if (asked !== generation) return;
       for (const cycle of page.cycles) if (!cycle.unreadable) cycles.set(cycle.cycle, cycle);
       after = page.next_after;
       // Rebuilding the filter's options closes it if it is open, so only when there is news.
@@ -503,6 +507,19 @@
       polling = false;
     }
   }
+
+  // A new run database replaced the old one and its ids start again from 1, so forget what was
+  // drawn from the old one and read the new one from its first cycle.
+  document.addEventListener("feed:status", (event) => {
+    if (event.detail !== "reset") return;
+    generation += 1;
+    cycles.clear();
+    after = 0;
+    drawnPoints = 0;
+    showTally();
+    pollCycles();
+    pollPanels();
+  });
 
   pollCycles();
   pollPanels();

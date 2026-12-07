@@ -55,7 +55,7 @@ def test_the_newest_cycles_run_is_the_default_and_a_known_run_can_be_asked_for(c
     finished(conn, "second")
     assert dashboard_feed.pick_run(ro, None) == "second"
     assert dashboard_feed.pick_run(ro, "first") == "first"
-    assert dashboard_feed.pick_run(ro, "unknown") == "second"
+    assert dashboard_feed.pick_run(ro, "unknown") is None
     assert dashboard_feed.runs(ro) == ["second", "first"]
 
 

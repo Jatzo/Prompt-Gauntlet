@@ -65,6 +65,42 @@ def test_the_arena_feed_shows_one_run(conn, path):
     assert [c["cycle"] for c in cycles] == [first]
 
 
+@pytest.mark.parametrize("panel", ["scores", "memory", "ops"])
+def test_a_panel_asked_for_an_unknown_run_says_so(conn, path, panel):
+    open_cycle(conn, "first")
+    answer = client(path).get(f"/dashboard/{panel}?run=nope").json()
+    assert answer["run"] is None and answer["runs"] == ["first"]
+
+
+def test_ops_for_an_unknown_run_still_shows_the_control_state(conn, path):
+    open_cycle(conn, "first")
+    ops = client(path).get("/dashboard/ops?run=nope").json()
+    assert ops["control"]["state"] and ops["usage"] == [] and ops["anomalies"] == []
+
+
+def test_an_empty_run_is_the_default_run(conn, path):
+    open_cycle(conn, "first")
+    assert client(path).get("/dashboard/scores?run=").json()["run"] == "first"
+
+
+def test_the_arena_feed_for_an_unknown_run_is_empty(conn, path):
+    open_cycle(conn, "first")
+    assert client(path).get("/arena/cycles?run=nope").json()["cycles"] == []
+
+
+def test_ops_headroom_comes_from_the_chosen_run(conn, path):
+    for run_id, headroom in (("first", 0.9), ("second", 0.1)):
+        cycle_id = open_cycle(conn, run_id)
+        with db.transaction(conn):
+            conn.execute(
+                "INSERT INTO usage (cycle_id, role, model_id, input_tokens, output_tokens,"
+                " headroom, created_at) VALUES (?, 'ceo', 'm', 1, 1, ?, 'now')",
+                (cycle_id, headroom),
+            )
+    usage = client(path).get("/dashboard/ops?run=first").json()["usage"]
+    assert [row["headroom"] for row in usage] == [0.9]
+
+
 def test_the_token_is_served_to_the_page(path):
     assert client(path).get("/dashboard/token").json() == {"token": TOKEN}
 

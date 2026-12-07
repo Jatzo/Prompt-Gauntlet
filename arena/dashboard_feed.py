@@ -34,10 +34,11 @@ def runs(conn: sqlite3.Connection) -> list[str]:
 
 
 def pick_run(conn: sqlite3.Connection, run_id: str | None) -> str | None:
-    """The run asked for if the database holds it, else the run of the newest cycle."""
+    """The run asked for if the database holds it, None if it does not, and the run of the newest
+    cycle when none is asked for."""
     known = runs(conn)
-    if run_id in known:
-        return run_id
+    if run_id:
+        return run_id if run_id in known else None
     return known[0] if known else None
 
 
@@ -212,8 +213,9 @@ def ops(conn: sqlite3.Connection, run_id: str | None) -> dict:
         }
         for row in conn.execute(
             "SELECT u.role, COUNT(*), SUM(u.input_tokens), SUM(u.output_tokens),"
-            " (SELECT headroom FROM usage WHERE role = u.role AND headroom IS NOT NULL"
-            "  ORDER BY id DESC LIMIT 1)"
+            " (SELECT h.headroom FROM usage h JOIN cycles hc ON hc.id = h.cycle_id"
+            "  WHERE h.role = u.role AND hc.run_id = c.run_id AND h.headroom IS NOT NULL"
+            "  ORDER BY h.id DESC LIMIT 1)"
             " FROM usage u JOIN cycles c ON c.id = u.cycle_id WHERE c.run_id = ?"
             " GROUP BY u.role ORDER BY u.role",
             (run_id,),
