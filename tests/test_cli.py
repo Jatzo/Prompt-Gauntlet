@@ -380,3 +380,43 @@ def test_a_run_whose_backend_is_refused_claims_no_judge_folder(
     assert code == 1
     assert not (fresh / JUDGE_OWNER).exists()
     assert fake_discovery["judge_dirs"] == [used.resolve()]
+
+
+def test_a_run_on_another_backends_database_stops_for_the_operator(db_path, capsys):
+    cli.main(["--db", db_path, "control", "start"])
+    assert cli.main(["--db", db_path, "run", "--cycles", "1", "--backend", "sim"]) == 0
+    capsys.readouterr()
+    assert cli.main(["--db", db_path, "run", "--cycles", "1", "--backend", "mock"]) == 3
+    assert "not mock" in capsys.readouterr().err
+    assert db.connect(Path(db_path)).execute("SELECT COUNT(*) FROM cycles").fetchone()[0] == 1
+
+
+def test_a_discovery_run_on_another_backends_database_records_no_acknowledgement(
+    tmp_path, monkeypatch, capsys
+):
+    class NoJudge:
+        def __init__(self, judge_dir=None):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+    monkeypatch.setattr(judge_client, "JudgeClient", NoJudge)
+    path = tmp_path / "discovery.db"
+    cli.main(["--db", str(path), "control", "start"])
+    conn = db.connect(path)
+    with db.transaction(conn):
+        db.log_event(conn, llm.BACKEND_EVENT, {"backend": "live"})
+    conn.close()
+    code = cli.main(
+        ["--db", str(path), "discover", "run", "--run-id", "d", "--rounds", "1"]
+        + ["--backend", "mock", "--judge-dir", str(tmp_path / "judge"), "--pilot-reviewed", "ok"]
+    )
+    assert code == cli.ExitCode.NEEDS_OPERATOR
+    assert "pinned to live, not mock" in capsys.readouterr().err
+    conn = db.connect(path)
+    assert conn.execute("SELECT COUNT(*) FROM memory_episodic").fetchone()[0] == 0
+    assert conn.execute("SELECT COUNT(*) FROM cycles").fetchone()[0] == 0

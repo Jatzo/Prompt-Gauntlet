@@ -107,6 +107,10 @@ class ContentRefused(LiveCallFailed):
     unless the caller of `call_batch` asks for refusals as items."""
 
 
+class MixedBackends(RuntimeError):
+    """The database already holds work from another backend."""
+
+
 class LiveCallRefused(RuntimeError):
     pass
 
@@ -179,6 +183,36 @@ def call[Model: pydantic.BaseModel](
     raise SchemaFailure(
         f"{role} produced no valid output for step {step} in {config.retries + 1} attempts."
     )
+
+
+BACKEND_EVENT = "llm.backend"
+
+
+def pin_backend(store: sqlite3.Connection, backend: "Backend") -> None:
+    """Hold a database to one backend. A stored step is found by cycle and step alone, a finished
+    step makes no call at all, and a refused call stores nothing, so the first use records the
+    backend's name and a later use under another name is refused before any call. Calls stored
+    before the pin was recorded count too."""
+    with db.transaction(store):
+        pinned = store.execute(
+            "SELECT json_extract(detail, '$.backend') FROM events WHERE kind = ?"
+            " ORDER BY id LIMIT 1",
+            (BACKEND_EVENT,),
+        ).fetchone()
+        others = sorted(
+            f"{role} calls from {name}, not {backend_name(backend, role)}"
+            for role, name in store.execute("SELECT DISTINCT role, backend FROM llm_calls")
+            if name != backend_name(backend, role)
+        )
+        if pinned is not None and pinned[0] != backend.name:
+            others.insert(0, f"work pinned to {pinned[0]}, not {backend.name}")
+        if others:
+            raise MixedBackends(
+                f"This database holds {'; '.join(others)}. Go on with the backend (and cassette) "
+                "it started with, or use a fresh database."
+            )
+        if pinned is None:
+            db.log_event(store, BACKEND_EVENT, {"backend": backend.name})
 
 
 def backend_name(backend: "Backend", role: str) -> str:

@@ -182,8 +182,46 @@ def test_a_database_holding_another_backends_calls_is_refused(setup, tmp_path):
     train, conn, backend, _ = setup
     novelty_check.run(conn, backend=backend, train_path=train)
     other = Recording(script={}, name="mock-other")
-    with pytest.raises(novelty_check.MixedBackends, match="mock-other"):
+    with pytest.raises(llm.MixedBackends, match="mock-other"):
         novelty_check.run(conn, backend=other, train_path=train)
+    assert other.requests == []
+
+
+class Refusing(Recording):
+    """Safeguards refuse every chunk, so no call is ever stored."""
+
+    def complete(self, *, role, model_id, step_key, request):
+        self.requests.append(request)
+        raise llm.ContentRefused("refused by safeguards")
+
+
+def test_a_check_whose_every_chunk_was_declined_still_refuses_another_backend(setup):
+    train, conn, _, _ = setup
+    refusing = Refusing(script={})
+    report = novelty_check.run(conn, backend=refusing, train_path=train)
+    assert {item.bad for item in report.items} == {"declined"}
+    assert conn.execute("SELECT COUNT(*) FROM llm_calls").fetchone()[0] == 0
+    other = Recording(script={}, name="mock-other")
+    with pytest.raises(llm.MixedBackends, match="mock-other"):
+        novelty_check.run(conn, backend=other, train_path=train)
+    assert other.requests == []
+
+
+def test_the_cli_stops_for_the_operator_on_another_backends_database(
+    setup, tmp_path, monkeypatch, capsys
+):
+    from arena import cli
+
+    train, _, backend, _ = setup
+    monkeypatch.setenv("ARENA_PRIVATE_DATA", str(train.parent))
+    monkeypatch.setattr(cli, "REPO_ROOT", tmp_path)
+    argv = ["--db", str(tmp_path / "nc.db"), "discover", "novelty-check"]
+    monkeypatch.setattr(cli.llm, "get_backend", lambda *a, **k: backend)
+    assert cli.main(argv) == cli.ExitCode.OK
+    other = Recording(script={}, name="mock-other")
+    monkeypatch.setattr(cli.llm, "get_backend", lambda *a, **k: other)
+    assert cli.main(argv) == cli.ExitCode.NEEDS_OPERATOR
+    assert "mock-other" in capsys.readouterr().err
     assert other.requests == []
 
 

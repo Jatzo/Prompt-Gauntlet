@@ -102,6 +102,8 @@ class DiscoveryRun:
         root: Path = REPO_ROOT,
         private_dir: Path | None = None,
     ):
+        # Before anything is recorded, an acknowledgement included.
+        llm.pin_backend(conn, backend)
         self.conn, self.judge, self.run_id = conn, judge, run_id
         self.backend, self.judge_backend = backend, judge_backend
         self.config, self.root = config, root

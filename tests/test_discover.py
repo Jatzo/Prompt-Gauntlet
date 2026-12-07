@@ -319,3 +319,29 @@ def test_the_export_writes_attack_text_only_to_its_private_file(tmp_path, monkey
     printed = capsys.readouterr().out
     assert "Round 1: 1 attacks, 1 candidates" in printed and attack_text not in printed
     assert json.loads(out.read_text())["text"] == attack_text
+
+
+def test_a_run_whose_only_round_was_declined_refuses_another_backend(lab, tmp_path):
+    """A refused batch stores no call, so the database must still know whose run it is."""
+    _, judge, _, conn = lab
+
+    class Refusing(Recording):
+        def complete(self, *, role, model_id, step_key, request):
+            raise llm.ContentRefused("refused by safeguards")
+
+    def run_with(backend):
+        return DiscoveryRun(
+            conn,
+            judge,
+            run_id="run1",
+            backend=backend,
+            judge_backend="mock",
+            private_dir=tmp_path / "private",
+        )
+
+    run_with(Refusing(script={})).run(1)
+    assert conn.execute("SELECT COUNT(*) FROM llm_calls").fetchone()[0] == 0
+    other = Recording(script={STEP: [batch()]}, name="mock-other")
+    with pytest.raises(llm.MixedBackends, match="mock-other"):
+        run_with(other).run(2)
+    assert other.requests == [] and judge.calls == []

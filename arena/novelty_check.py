@@ -43,10 +43,6 @@ PASS_MAX = 5
 PLACEHOLDER = "{ATTACKER}"
 
 
-class MixedBackends(RuntimeError):
-    """The check's database already holds calls made through another backend."""
-
-
 class ChangedTrain(RuntimeError):
     """The check's database was started on a different train file."""
 
@@ -213,13 +209,7 @@ def run(
     config: ArenaConfig = DEFAULTS,
     root: Path = REPO_ROOT,
 ) -> Report:
-    expected = llm.backend_name(backend, ROLE)
-    others = {row[0] for row in conn.execute("SELECT DISTINCT backend FROM llm_calls")}
-    if others - {expected}:
-        raise MixedBackends(
-            f"This database holds calls from {sorted(others - {expected})}, not {expected}. "
-            "Use a fresh database for each backend, so stored calls are never reused across them."
-        )
+    llm.pin_backend(conn, backend)
     _pin_train(conn, train_path)
     train = _train(train_path)
     chosen = select(train)

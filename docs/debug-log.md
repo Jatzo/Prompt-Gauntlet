@@ -327,3 +327,29 @@ its list of missing files from that resolved folder.
 
 **Regression test.**
 `tests/test_labelcheck.py::test_cli_data_check_leaves_no_test_file_where_there_was_none[True]`
+
+## A database could be resumed under another backend
+
+**Architecture review, 7 December 2026.**
+
+**What broke.** A stored model output is found by cycle and step alone, whatever backend made it.
+A mock `run` cycle stopped after its attack and resumed live would skip its finished steps and
+finish with a live defence and post-mortem built on the mock attack, as one cycle. A
+`discover run` or novelty check whose calls were all refused stored no call, so a later run under
+another backend counted those refusals as its own. The novelty check refused a database holding
+another backend's calls, but not the second case. None of this happened on a real run: each of
+the 7 local agent databases holds calls from one backend.
+
+**How it was found.** The architecture review asked whether a stored call should know which
+backend made it. The plan review then showed that checking each stored call misses the steps a
+resumed cycle skips, and the refusals that store nothing.
+
+**The fix.** `llm.pin_backend` records the backend's name in the database the first time it is
+used. A later use under another name, or a database holding another backend's calls, is refused
+before any call. `run`, `discover run` and the novelty check call it before their first cycle and
+stop for the operator when it refuses. The novelty check's own whole-database check is gone.
+
+**Regression tests.**
+`tests/test_orchestrator.py::test_a_cycle_resumed_after_its_attack_with_another_backend_is_refused`,
+`tests/test_novelty_check.py::test_a_check_whose_every_chunk_was_declined_still_refuses_another_backend`,
+`tests/test_discover.py::test_a_run_whose_only_round_was_declined_refuses_another_backend`

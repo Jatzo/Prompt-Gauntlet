@@ -158,6 +158,7 @@ class Orchestrator:
         halted = self._halted(None)
         if halted:
             return halted
+        llm.pin_backend(self.conn, self.backend)
         cycle_id = cycle.open_cycle(self.conn, self.run_id)
         try:
             self._check_hashes_and_write_manifest(cycle_id)

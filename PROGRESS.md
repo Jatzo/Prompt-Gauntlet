@@ -340,7 +340,8 @@ d1's folder is claimed by hand; the novelty check refuses a database started on 
 the HF token is no longer carried over a redirect. Two findings are recorded in docs/limitations.md
 and left as they are. An architecture review then moved every Judge start into one Judge
 session in `arena/judge_client.py`, which resolves the folder as the Judge does and holds the
-claim; it fixed a `data check` run from outside the repo. Full suite 2,309 passed.
+claim; it fixed a `data check` run from outside the repo. Each agent database is now held to the backend it
+started with, so a resume under another backend stops for the operator. Full suite 2,315 passed.
 The part 4 notes below are the record of how it ran.
 
 2026-11-15, part 4: make the instrument trustworthy. Plan approved

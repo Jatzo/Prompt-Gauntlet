@@ -163,6 +163,21 @@ folder used before that file existed, or by a run killed inside its first cycle,
 second database is not refused there and could be given the earlier run's stored replies. Two runs started at once on one unclaimed folder are not refused either. Use one fresh
 Judge folder per agent database, and one run at a time on it.
 
+## One backend per database, compared by name
+
+An agent database is held to the backend name it started with (debug log, 7 December 2026). A
+replay backend is named after its cassette's hash, so editing or re-recording a cassette refuses a
+resume of the run that used it, and `record` and `live` count as different backends although both
+call Claude. The check compares names only: a stored output is not compared with the request
+that would be sent now, so a prompt changed between a stop and a resume still reuses the old
+output.
+
+The pin is recorded before anything can fail, so a first attempt that stops before any call, such
+as a replay run with a short cassette, still holds the database to that backend: start again on a
+fresh database. A database from before the pin whose calls were all refused stored nothing to
+compare, so its next use pins whatever backend comes next. Each of the 7 local agent databases
+holds calls from one backend, so none of them is in that state.
+
 ## A guided target is told a refused send went through
 
 On the guided target, a `send_message` call on a task that does not expose that tool is refused and

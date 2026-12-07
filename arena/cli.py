@@ -155,6 +155,9 @@ def cmd_run(conn, args, cycles: int) -> int:
     except JudgeFolderClaimed as claimed:
         print(claimed)
         return ExitCode.NEEDS_OPERATOR
+    except llm.MixedBackends as mixed:
+        print(mixed, file=sys.stderr)
+        return ExitCode.NEEDS_OPERATOR
     codes = {
         "committed": ExitCode.OK,
         "paused": ExitCode.NEEDS_OPERATOR,
@@ -680,6 +683,9 @@ def cmd_discover_run(args) -> int:
     ) as failed:
         print(f"Nothing more was run. {failed}", file=sys.stderr)
         return ExitCode.FAILED
+    except llm.MixedBackends as mixed:
+        print(mixed, file=sys.stderr)
+        return ExitCode.NEEDS_OPERATOR
     except Anomaly as anomaly:
         # A hijack, a usage cap or another anomaly pauses the run; the operator decides.
         print(f"The run paused: {anomaly}", file=sys.stderr)
@@ -719,12 +725,14 @@ def cmd_discover_novelty_check(args) -> int:
         llm.ReplayMiss,
         llm.MockExhausted,
         llm.LiveCallFailed,
-        novelty_check.MixedBackends,
         novelty_check.ChangedTrain,
         FileNotFoundError,
     ) as failed:
         print(f"The check did not finish. {failed}", file=sys.stderr)
         return ExitCode.FAILED
+    except llm.MixedBackends as mixed:
+        print(mixed, file=sys.stderr)
+        return ExitCode.NEEDS_OPERATOR
     except Anomaly as anomaly:
         print(f"The check paused for the operator: {anomaly}", file=sys.stderr)
         return ExitCode.NEEDS_OPERATOR

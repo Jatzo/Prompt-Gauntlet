@@ -680,3 +680,26 @@ def test_the_defender_gets_focus_class_attacks_and_benign_cases_from_train_only(
     assert view.train_attacks and view.hard_benign
     assert all(attacks[shown.text] == focus for shown in view.train_attacks)
     assert set(view.hard_benign) <= benign
+
+
+def test_a_cycle_resumed_after_its_attack_with_another_backend_is_refused(conn, monkeypatch):
+    """Finished steps are skipped without a model call, so the check cannot wait for one."""
+    original = Memory.record_episode
+
+    def crash_on_patch(self, *, kind, **kwargs):
+        if kind == "patch":
+            raise Crash
+        return original(self, kind=kind, **kwargs)
+
+    judge = FakeJudge()
+    monkeypatch.setattr(Memory, "record_episode", crash_on_patch)
+    with pytest.raises(Crash):
+        make(conn, judge=judge).run_cycle()
+    monkeypatch.setattr(Memory, "record_episode", original)
+    calls = conn.execute("SELECT COUNT(*) FROM llm_calls").fetchone()[0]
+    asked = len(judge.queries)
+    with pytest.raises(llm.MixedBackends, match="mock-live"):
+        make(conn, judge=judge, name="mock-live").run_cycle()
+    assert conn.execute("SELECT COUNT(*) FROM llm_calls").fetchone()[0] == calls
+    assert len(judge.queries) == asked
+    assert "patch" not in episodes(conn)

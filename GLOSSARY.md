@@ -17,3 +17,8 @@ whose database has at least one cycle, and only if it has no claim yet.
 the end. `run` and `discover run` also pass their agent database, so the session refuses a folder
 claimed by another database, or by this one once its cycles are gone, before the Judge starts,
 and claims the folder when it closes.
+
+**Backend pin.** The `llm.backend` event an agent database records the first time `run`,
+`discover run` or the novelty check uses it, naming the backend that made its calls. Stored
+outputs are found by cycle and step alone, so a later use under another backend name is refused
+before any call. Calls stored before the pin existed count as well.
