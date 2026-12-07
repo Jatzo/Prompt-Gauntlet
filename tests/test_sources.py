@@ -9,6 +9,7 @@ import io
 import json
 import tarfile
 import urllib.error
+import urllib.request
 
 import pytest
 from fakes import FakeLabeller
@@ -333,6 +334,19 @@ def test_the_token_goes_to_hugging_face_only_and_a_gated_refusal_is_named(tmp_pa
     for request in calls:
         sent = request.get_header("Authorization")
         assert (sent == "Bearer hf_fixture") == ("huggingface.co" in request.full_url)
+
+
+def test_the_token_is_not_carried_over_a_redirect(tmp_path):
+    calls = []
+    files = {"dolly": SOURCES["dolly"].files}
+    opener = opener_for(_served(["dolly"]), calls)
+    fetch.fetch_all(tmp_path, files, token="hf_fixture", opener=opener)  # noqa: S106
+    [request] = calls
+    assert request.get_header("Authorization") == "Bearer hf_fixture"
+    moved = urllib.request.HTTPRedirectHandler().redirect_request(
+        request, None, 302, "Found", {}, "https://cdn-lfs.example.invalid/file"
+    )
+    assert moved.get_header("Authorization") is None
 
 
 def test_only_https_urls_are_fetched(tmp_path):

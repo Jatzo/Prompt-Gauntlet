@@ -78,7 +78,9 @@ def _download(url: str, target: Path, token: str | None, opener: Opener) -> None
         raise ValueError(f"Only https sources are fetched, not {url}")
     request = urllib.request.Request(url, headers={"User-Agent": "prompt-gauntlet-data-fetch"})  # noqa: S310
     if token and parts.hostname == _HF_HOST:
-        request.add_header("Authorization", f"Bearer {token}")
+        # Unredirected, so a redirect never carries the token on. That includes a redirect within
+        # huggingface.co, where a gated file would then be refused; the URLs are pinned commits.
+        request.add_unredirected_header("Authorization", f"Bearer {token}")
     target.parent.mkdir(parents=True, exist_ok=True)
     staged = target.with_name(target.name + ".part")
     with opener(request) as response, staged.open("wb") as out:
