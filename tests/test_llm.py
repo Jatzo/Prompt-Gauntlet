@@ -43,6 +43,11 @@ def test_a_stored_output_is_reused_without_calling_the_model(conn):
     assert len(attempts(conn)) == 1
 
 
+def test_a_mock_with_no_output_left_raises_its_own_error(conn):
+    with pytest.raises(llm.MockExhausted, match="no output left for step 'plan'"):
+        llm.call("ceo", (1, "plan"), REQUEST, CEOPlan, conn, backend=mock())
+
+
 def test_an_invalid_output_is_kept_as_a_failed_attempt_and_retried_fresh(conn):
     bad = json.dumps(dict(PLAN, prediction={"expected_delta": 9, "confidence": 0.5}))
     llm.call("ceo", (1, "plan"), REQUEST, CEOPlan, conn, backend=mock("not json", bad, VALID))

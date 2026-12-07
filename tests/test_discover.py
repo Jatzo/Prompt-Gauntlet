@@ -253,8 +253,8 @@ def test_the_discovery_run_has_its_own_database(tmp_path):
     from arena import cli
     from arena.config import agent_db_path
 
-    assert cli.DISCOVERY_DB.name == "discovery-agent.db"
-    assert cli.DISCOVERY_DB != agent_db_path()
+    assert cli.discovery_db().name == "discovery-agent.db"
+    assert cli.discovery_db() != agent_db_path()
 
 
 def test_the_cli_refuses_a_stopped_run_and_says_how_to_start_it(tmp_path, capsys):

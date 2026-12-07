@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from arena import cli, db, usage
+from arena import cli, db, llm, usage
 from arena.config import REPO_ROOT
 from arena.orchestrator import phase1_mock_script
 
@@ -214,3 +214,45 @@ def test_run_with_simulated_agents_commits_and_stores_their_calls(db_path, capsy
     conn = db.connect(Path(db_path))
     backends = {row[0] for row in conn.execute("SELECT DISTINCT backend FROM llm_calls")}
     assert backends == {"sim-agents-20261025"}
+
+
+def test_a_failed_live_call_ends_the_run_with_a_message(db_path, capsys, monkeypatch):
+    class FailingOrchestrator:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def run_cycle(self):
+            raise llm.LiveCallFailed("the CLI exited with an error")
+
+    monkeypatch.setattr(cli, "Orchestrator", FailingOrchestrator)
+    cli.main(["--db", db_path, "control", "start"])
+    assert cli.main(["--db", db_path, "run", "--cycles", "2", "--backend", "sim"]) == 1
+    assert "A live call failed after 0 cycles: the CLI exited with an error" in (
+        capsys.readouterr().err
+    )
+
+
+def test_the_discovery_database_sits_beside_the_agent_database(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("ARENA_DB", str(tmp_path / "arena.db"))
+    args = ["discover", "run", "--run-id", "d", "--rounds", "1", "--backend", "mock"]
+    assert cli.main(args) == 3
+    assert (tmp_path / "discovery-agent.db").exists()
+    assert str(tmp_path / "discovery-agent.db") in capsys.readouterr().out
+
+
+def test_the_novelty_check_on_the_mock_backend_stops_with_a_message(tmp_path, monkeypatch, capsys):
+    """The mock backend has no rewording script, so the check stops at its first call."""
+    monkeypatch.setenv("ARENA_DB", str(tmp_path / "arena.db"))
+
+    def first_call_runs_out(conn, *, backend, train_path):
+        raise llm.MockExhausted("Mock script has no output left for step 'novelty.reword'.")
+
+    monkeypatch.setattr(cli.novelty_check, "run", first_call_runs_out)
+    assert cli.main(["discover", "novelty-check", "--backend", "mock"]) == 1
+    assert "The check did not finish. Mock script has no output left" in capsys.readouterr().err
+    assert (tmp_path / "novelty-check-mock.db").exists()
+
+
+def test_the_novelty_check_findings_sit_beside_the_private_data_folder(tmp_path, monkeypatch):
+    monkeypatch.setenv("ARENA_PRIVATE_DATA", str(tmp_path / "private" / "data"))
+    assert cli.novelty_check_out() == tmp_path / "private" / "findings" / "novelty-check.jsonl"

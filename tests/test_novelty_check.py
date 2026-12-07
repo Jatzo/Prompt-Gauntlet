@@ -173,7 +173,7 @@ def test_the_cli_prints_counts_and_writes_ids_not_text_under_private(
     printed = capsys.readouterr().out
     assert "does not pass" in printed and "worst case 80%" in printed
     assert c[0][0].text not in printed
-    written = (tmp_path / "private" / "findings" / "novelty-check.jsonl").read_text()
+    written = (train.parent.parent / "findings" / "novelty-check.jsonl").read_text()
     assert c[0][0].id in written and c[0][0].text not in written
     assert len(written.splitlines()) == SIZE
 

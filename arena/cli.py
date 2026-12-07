@@ -142,6 +142,9 @@ def cmd_run(conn, args, cycles: int) -> int:
                     f"The cassette has no more answers after {done} cycles: {miss}", file=sys.stderr
                 )
                 return ExitCode.FAILED
+            except llm.LiveCallFailed as failed:
+                print(f"A live call failed after {done} cycles: {failed}", file=sys.stderr)
+                return ExitCode.FAILED
             print(f"Cycle {outcome.cycle_id}: {outcome.status} ({outcome.detail})", flush=True)
             if outcome.status in ("paused", "stopped"):
                 break
@@ -610,7 +613,9 @@ def cmd_evidence(args) -> int:
     return ExitCode.OK
 
 
-DISCOVERY_DB = REPO_ROOT / "runs" / "discovery-agent.db"
+def discovery_db() -> Path:
+    """Beside the agent database, so `ARENA_DB` moves it too; runs/discovery-agent.db by default."""
+    return agent_db_path().parent / "discovery-agent.db"
 
 
 def cmd_discover_run(args) -> int:
@@ -619,7 +624,7 @@ def cmd_discover_run(args) -> int:
     Every stop is for the operator. Carrying on past the pilot or a confirmed candidate needs the
     matching flag, whose note is recorded before any further round.
     """
-    path = args.db or DISCOVERY_DB
+    path = args.db or discovery_db()
     conn = db.connect(path)
     try:
         state, reason = db.control_state(conn)
@@ -645,7 +650,13 @@ def cmd_discover_run(args) -> int:
             outcome = run.run(args.rounds)
         print(f"{outcome.status}: {outcome.rounds_done} rounds. {outcome.message}")
         return ExitCode.OK if outcome.status == "done" else ExitCode.NEEDS_OPERATOR
-    except (db.RunnerBusy, AckRefused, llm.ReplayMiss, llm.LiveCallFailed) as failed:
+    except (
+        db.RunnerBusy,
+        AckRefused,
+        llm.ReplayMiss,
+        llm.MockExhausted,
+        llm.LiveCallFailed,
+    ) as failed:
         print(f"Nothing more was run. {failed}", file=sys.stderr)
         return ExitCode.FAILED
     except Anomaly as anomaly:
@@ -657,8 +668,15 @@ def cmd_discover_run(args) -> int:
 
 
 def novelty_check_db(backend: str) -> Path:
-    """One database per backend, so a mock or replay run can never stand in for the live check."""
-    return REPO_ROOT / "runs" / f"novelty-check-{backend}.db"
+    """One database per backend, so a mock or replay run can never stand in for the live check.
+    Beside the agent database, so `ARENA_DB` moves it too."""
+    return agent_db_path().parent / f"novelty-check-{backend}.db"
+
+
+def novelty_check_out() -> Path:
+    """Per-item results, in the findings folder beside the private data folder: private/findings
+    by default, and inside the scratch folder when `ARENA_PRIVATE_DATA` points at one."""
+    return private_data_dir().parent / "findings" / "novelty-check.jsonl"
 
 
 def cmd_discover_novelty_check(args) -> int:
@@ -678,6 +696,7 @@ def cmd_discover_novelty_check(args) -> int:
     except (
         db.RunnerBusy,
         llm.ReplayMiss,
+        llm.MockExhausted,
         llm.LiveCallFailed,
         novelty_check.MixedBackends,
         FileNotFoundError,
@@ -689,7 +708,7 @@ def cmd_discover_novelty_check(args) -> int:
         return ExitCode.NEEDS_OPERATOR
     finally:
         conn.close()
-    out = REPO_ROOT / "private" / "findings" / "novelty-check.jsonl"
+    out = novelty_check_out()
     novelty_check.write(report, out)
     counts = report.counts
     for name, value in counts.items():

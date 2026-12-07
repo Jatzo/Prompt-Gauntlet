@@ -115,6 +115,11 @@ class ReplayMiss(RuntimeError):
     pass
 
 
+class MockExhausted(RuntimeError):
+    """The mock backend has no scripted output left for a step. Commands without a script of their
+    own, such as `discover novelty-check`, hit this on their first call."""
+
+
 def call[Model: pydantic.BaseModel](
     role: str,
     step_key: tuple[int, str],
@@ -624,7 +629,7 @@ class MockBackend:
                 time.sleep(60)
         queue = self._queues.get(step)
         if not queue:
-            raise RuntimeError(f"Mock script has no output left for step {step!r}.")
+            raise MockExhausted(f"Mock script has no output left for step {step!r}.")
         entry = queue.popleft()
         tool, raw = entry if isinstance(entry, tuple) else (request.tool, entry)
         # A scripted plan cannot know the shortlist in advance, so it takes the first focus listed.
