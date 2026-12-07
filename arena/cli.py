@@ -116,8 +116,9 @@ def judge_owner_conflict(conn, agent_db: Path, judge_dir: Path) -> str | None:
 
     The Judge keys its stored replies by cycle number alone (detector queries and its own model
     calls), so a second database, or this one made again, would count from cycle 1 and be handed
-    the first one's answers. So a claimed folder takes only the database that claimed it, and only
-    while that database still has its cycles.
+    the first one's answers. Discovery rounds are stored by run id and round, so a second database
+    reusing a run id would replace that run's rows. So a claimed folder takes only the database
+    that claimed it, and only while that database still has its cycles.
     """
     owner_file = judge_dir / JUDGE_OWNER
     if not owner_file.exists():
@@ -128,7 +129,7 @@ def judge_owner_conflict(conn, agent_db: Path, judge_dir: Path) -> str | None:
     return (
         f"The Judge folder {judge_dir} already holds the replies of a run on {owner}, keyed by "
         "cycle number, so this database would be given that run's answers. Build a fresh Judge "
-        "folder for it and point ARENA_JUDGE_DIR there."
+        "folder for it and point ARENA_JUDGE_DIR (or --judge-dir) there."
     )
 
 
@@ -138,6 +139,12 @@ def claim_judge(conn, agent_db: Path, judge_dir: Path) -> None:
     owner_file = judge_dir / JUDGE_OWNER
     if judge_dir.is_dir() and not owner_file.exists() and _has_cycles(conn):
         owner_file.write_text(f"{agent_db.resolve()}\n")
+
+
+def judge_folder(given: Path | None = None) -> Path:
+    """The Judge folder as the Judge reads it: the Judge starts in the repo root, so a relative
+    `--judge-dir` or `ARENA_JUDGE_DIR` is read from there, wherever the command was run."""
+    return (REPO_ROOT / (given or judge_process.judge_dir())).resolve()
 
 
 def cmd_run(conn, args, cycles: int) -> int:
@@ -151,7 +158,7 @@ def cmd_run(conn, args, cycles: int) -> int:
     if state != "running":
         print(f"The run is {state} ({reason}). Start it with: python -m arena.cli control start")
         return ExitCode.NEEDS_OPERATOR
-    agent_db, judge_dir = Path(args.db or agent_db_path()), judge_process.judge_dir()
+    agent_db, judge_dir = Path(args.db or agent_db_path()), judge_folder()
     conflict = judge_owner_conflict(conn, agent_db, judge_dir)
     if conflict:
         print(conflict)
@@ -690,20 +697,28 @@ def cmd_discover_run(args) -> int:
                 f"python -m arena.cli --db {path} control start"
             )
             return ExitCode.NEEDS_OPERATOR
+        agent_db, judge_dir = Path(path), judge_folder(args.judge_dir)
+        conflict = judge_owner_conflict(conn, agent_db, judge_dir)
+        if conflict:
+            print(conflict)
+            return ExitCode.NEEDS_OPERATOR
         try:
             backend = llm.get_backend(args.backend, cassette=args.cassette)
         except llm.LiveCallRefused as refused:
             print(refused, file=sys.stderr)
             return ExitCode.FAILED
-        with db.runner(conn), JudgeClient(judge_dir=args.judge_dir) as judge:
-            run = DiscoveryRun(
-                conn, judge, run_id=args.run_id, backend=backend, judge_backend=args.backend
-            )
-            if args.pilot_reviewed:
-                run.acknowledge("pilot_reviewed", args.pilot_reviewed)
-            if args.after_confirmed:
-                run.acknowledge("after_confirmed", args.after_confirmed)
-            outcome = run.run(args.rounds)
+        try:
+            with db.runner(conn), JudgeClient(judge_dir=judge_dir) as judge:
+                run = DiscoveryRun(
+                    conn, judge, run_id=args.run_id, backend=backend, judge_backend=args.backend
+                )
+                if args.pilot_reviewed:
+                    run.acknowledge("pilot_reviewed", args.pilot_reviewed)
+                if args.after_confirmed:
+                    run.acknowledge("after_confirmed", args.after_confirmed)
+                outcome = run.run(args.rounds)
+        finally:
+            claim_judge(conn, agent_db, judge_dir)
         print(f"{outcome.status}: {outcome.rounds_done} rounds. {outcome.message}")
         return ExitCode.OK if outcome.status == "done" else ExitCode.NEEDS_OPERATOR
     except (
@@ -755,6 +770,7 @@ def cmd_discover_novelty_check(args) -> int:
         llm.MockExhausted,
         llm.LiveCallFailed,
         novelty_check.MixedBackends,
+        novelty_check.ChangedTrain,
         FileNotFoundError,
     ) as failed:
         print(f"The check did not finish. {failed}", file=sys.stderr)

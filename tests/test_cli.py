@@ -1,4 +1,5 @@
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -261,6 +262,73 @@ def test_the_discovery_database_sits_beside_the_agent_database(tmp_path, monkeyp
     assert cli.main(args) == 3
     assert (tmp_path / "discovery-agent.db").exists()
     assert str(tmp_path / "discovery-agent.db") in capsys.readouterr().out
+
+
+@pytest.fixture
+def fake_discovery(monkeypatch):
+    """A Judge and a discovery run that record what they were given. A run commits one cycle."""
+    seen = {"judge_dirs": [], "runs": 0}
+
+    class FakeJudge:
+        def __init__(self, judge_dir=None):
+            seen["judge_dirs"].append(judge_dir)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+    class FakeRun:
+        def __init__(self, conn, judge, **kwargs):
+            self.conn = conn
+            seen["runs"] += 1
+
+        def run(self, rounds):
+            stamp = db.now()
+            self.conn.execute(
+                "INSERT INTO cycles (run_id, state, created_at, updated_at)"
+                " VALUES ('d', 'committed', ?, ?)",
+                (stamp, stamp),
+            )
+            self.conn.commit()
+            return type("Outcome", (), {"status": "done", "rounds_done": rounds, "message": ""})
+
+    monkeypatch.setattr(cli, "JudgeClient", FakeJudge)
+    monkeypatch.setattr(cli, "DiscoveryRun", FakeRun)
+    return seen
+
+
+def discover(db_file, judge_dir) -> int:
+    cli.main(["--db", str(db_file), "control", "start"])
+    return cli.main(
+        ["--db", str(db_file), "discover", "run", "--run-id", "d", "--rounds", "1"]
+        + ["--backend", "mock", "--judge-dir", str(judge_dir)]
+    )
+
+
+def test_a_discovery_run_claims_its_judge_folder_and_a_second_database_is_refused(
+    tmp_path, fake_discovery, capsys
+):
+    judge = tmp_path / "judge"
+    judge.mkdir()
+    assert discover(tmp_path / "first.db", judge) == 0
+    assert (judge / cli.JUDGE_OWNER).read_text().strip() == str((tmp_path / "first.db").resolve())
+    assert discover(tmp_path / "second.db", judge) == 3
+    assert "already holds the replies" in capsys.readouterr().out
+    assert fake_discovery["runs"] == 1
+
+
+def test_a_relative_judge_folder_is_read_from_the_repo_root_as_the_judge_reads_it(
+    tmp_path, fake_discovery, monkeypatch
+):
+    judge = tmp_path / "judge"
+    judge.mkdir()
+    monkeypatch.chdir(tmp_path)
+    relative = os.path.relpath(judge, REPO_ROOT)
+    assert discover(tmp_path / "first.db", relative) == 0
+    assert fake_discovery["judge_dirs"] == [judge.resolve()]
+    assert (judge / cli.JUDGE_OWNER).exists()
 
 
 def test_the_novelty_check_on_the_mock_backend_stops_with_a_message(tmp_path, monkeypatch, capsys):

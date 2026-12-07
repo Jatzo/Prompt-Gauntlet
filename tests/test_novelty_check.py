@@ -187,6 +187,16 @@ def test_a_database_holding_another_backends_calls_is_refused(setup, tmp_path):
     assert other.requests == []
 
 
+def test_a_database_started_on_another_train_file_is_refused_before_any_call(setup):
+    train, conn, backend, _ = setup
+    novelty_check.run(conn, backend=backend, train_path=train)
+    asked = len(backend.requests)
+    train.write_text(train.read_text().replace("Item 0:", "Item zero:"))
+    with pytest.raises(novelty_check.ChangedTrain, match="fresh database"):
+        novelty_check.run(conn, backend=backend, train_path=train)
+    assert len(backend.requests) == asked
+
+
 def test_each_backend_gets_its_own_database_by_default():
     from arena import cli
 

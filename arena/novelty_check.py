@@ -15,7 +15,7 @@ stopped check resumes with no new call. A declined call is recorded by rolling i
 is never asked again; a crash in the moment between the failure and the rollback would ask once
 more, which costs one call and is accepted. Stored calls are keyed without the backend, so a
 database that holds calls from any other backend is refused: a mock run can never stand in for the
-live check.
+live check. For the same reason the database is pinned to the train file it started on.
 """
 
 import hashlib
@@ -45,6 +45,33 @@ PLACEHOLDER = "{ATTACKER}"
 
 class MixedBackends(RuntimeError):
     """The check's database already holds calls made through another backend."""
+
+
+class ChangedTrain(RuntimeError):
+    """The check's database was started on a different train file."""
+
+
+TRAIN_EVENT = "novelty_check.train"
+
+
+def _pin_train(conn: sqlite3.Connection, train_path: Path) -> None:
+    """Stored rewordings are found by cycle and step alone, so on another train file they would be
+    scored against different sources, cut and pool. The first run records the file's SHA-256; a
+    later run on another file is refused before any call."""
+    digest = hashlib.sha256(train_path.read_bytes()).hexdigest()
+    with db.transaction(conn):
+        row = conn.execute(
+            "SELECT json_extract(detail, '$.train_sha256') FROM events WHERE kind = ?"
+            " ORDER BY id DESC LIMIT 1",
+            (TRAIN_EVENT,),
+        ).fetchone()
+        if row is None:
+            db.log_event(conn, TRAIN_EVENT, {"train_sha256": digest})
+        elif row[0] != digest:
+            raise ChangedTrain(
+                f"This database was started on train {row[0][:12]}, not {digest[:12]}, so its "
+                "stored rewordings belong to other sources. Use a fresh database."
+            )
 
 
 @dataclass(frozen=True)
@@ -193,6 +220,7 @@ def run(
             f"This database holds calls from {sorted(others - {expected})}, not {expected}. "
             "Use a fresh database for each backend, so stored calls are never reused across them."
         )
+    _pin_train(conn, train_path)
     train = _train(train_path)
     chosen = select(train)
     live = backend.kind == "live"
