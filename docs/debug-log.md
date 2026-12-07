@@ -162,3 +162,45 @@ the check.
 
 **Regression test.**
 `tests/test_attacker_brief.py::test_a_refused_attacker_request_pauses_the_run_and_keeps_the_cycle_open`.
+
+## One Judge timeout broke every later call to the Judge
+
+**Audit, 7 December 2026.**
+
+**What broke.** When a request to the Judge timed out, the client gave up but left the Judge
+running. The Judge's late reply then sat in the queue and was read as the answer to the next
+request. The id check caught it, so nothing wrong was ever accepted, but from then on every request
+read the reply before its own and failed with "answered request N, expected N+1".
+
+**How it was found.** Reading `arena/judge_client.py` in the whole-repo audit. A test then stopped
+the real Judge with SIGSTOP, let one request time out and resumed it: the Judge stayed alive and the
+next request failed on the stale reply.
+
+**The fix.** On a timeout the client kills the Judge and records why. Every later request fails at
+once with "The Judge was stopped after an earlier failure", which pauses the run with a reason the
+operator can act on.
+
+**Regression test.**
+`tests/test_judge.py::test_a_judge_that_times_out_is_stopped_so_a_late_reply_cannot_answer_the_next_request`.
+
+## The arena showed a cycle from a database that had been replaced
+
+**Audit, 7 December 2026.**
+
+**What broke.** When a new run database replaced the old one, the page reset, but a cycles request
+already in flight could land after the reset. Its old cycle went onto the strip and its cursor
+skipped the new database's first cycles. The dashboard panels had a second fault: they did not
+reset at all.
+
+**How it was found.** In a browser against scratch databases. I held back the replies to requests
+sent before a reset, replaced the database twice, then released them. The arena strip showed cycle 1
+from the old database while the new one had no finished cycle, and its next polls asked from
+`after=1` instead of 0.
+
+**The fix.** `arena.js` and `dashboard.js` count resets and drop any page asked for before the last
+one; `arena.js` then asks the new database at once. `dashboard.js` also clears its cycles, cursor and
+drawn charts on a reset. Run the same way after the fix, both scripts stayed at `after=0` and showed
+nothing from the old database.
+
+**Regression test.** None automated: the repo has no JavaScript test harness. The check was the
+browser drive above.
