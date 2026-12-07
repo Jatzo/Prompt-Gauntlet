@@ -14,7 +14,7 @@ import signal
 import subprocess
 import sys
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Literal
 
@@ -82,6 +82,17 @@ class HashReport(BaseModel):
     ]
 
 
+def judge_folder(given: Path | None = None) -> Path:
+    """The Judge folder as the Judge reads it.
+
+    The Judge starts in the repo root, so a relative folder, given or from `ARENA_JUDGE_DIR`, is
+    read from there wherever the command was run. The default repeats
+    `arena.judge.process.judge_dir()`, which this side does not import; a test pins the two.
+    """
+    default = Path.home() / ".prompt-gauntlet" / "judge"
+    return (REPO_ROOT / (given or Path(os.environ.get("ARENA_JUDGE_DIR", default)))).resolve()
+
+
 class JudgeClient:
     def __init__(
         self,
@@ -90,8 +101,7 @@ class JudgeClient:
         timeout_seconds: float = DEFAULTS.call_timeout_seconds,
     ):
         env = dict(os.environ)
-        if judge_dir is not None:
-            env["ARENA_JUDGE_DIR"] = str(judge_dir)
+        env["ARENA_JUDGE_DIR"] = str(judge_folder(judge_dir))
         # Build a JudgeClient on the main thread: the Judge is signalled when the thread that
         # started it ends, so one started from a worker thread would die with that thread.
         self._process = subprocess.Popen(
@@ -232,3 +242,50 @@ class JudgeClient:
         return DiscoveryExport.model_validate(
             self._request("discovery_export", **request.model_dump(mode="json"))
         )
+
+
+# The claim file: the resolved path of the agent database whose run the folder's replies belong to.
+JUDGE_OWNER = "agent-db.txt"
+
+
+class JudgeFolderClaimed(Exception):
+    """The Judge folder holds another run's stored replies, so this database may not use it."""
+
+
+def _has_cycles(conn) -> bool:
+    return conn.execute("SELECT COUNT(*) FROM cycles").fetchone()[0] > 0
+
+
+@contextlib.contextmanager
+def judge_session(
+    judge_dir: Path | None = None, *, conn=None, agent_db: Path | None = None
+) -> Iterator[JudgeClient]:
+    """A Judge on the resolved folder for one command, closed when the block ends.
+
+    A command that writes cycles passes its agent database as `conn` and `agent_db`. The Judge keys
+    its stored replies by cycle number alone (detector queries and its own model calls), so a
+    second database, or this one made again, would count from cycle 1 and be handed the first
+    one's answers; discovery rounds are stored by run id and round, so a second database reusing a
+    run id would replace that run's rows. So a claimed folder takes only the database that claimed
+    it, and only while that database still has its cycles: any other raises JudgeFolderClaimed
+    before the Judge starts. On close the folder is claimed once the database has a cycle, so a run
+    that stops before its first cycle claims nothing, and one killed inside it leaves no claim.
+    """
+    if (conn is None) != (agent_db is None):
+        raise ValueError("A Judge session takes the agent database's conn and path together.")
+    folder = judge_folder(judge_dir)
+    owner_file = folder / JUDGE_OWNER
+    if conn is not None and owner_file.exists():
+        owner = owner_file.read_text().strip()
+        if owner != str(agent_db.resolve()) or not _has_cycles(conn):
+            raise JudgeFolderClaimed(
+                f"The Judge folder {folder} already holds the replies of a run on {owner}, keyed "
+                "by cycle number, so this database would be given that run's answers. Build a "
+                "fresh Judge folder for it and point ARENA_JUDGE_DIR (or --judge-dir) there."
+            )
+    try:
+        with JudgeClient(judge_dir=folder) as judge:
+            yield judge
+    finally:
+        if conn is not None and folder.is_dir() and not owner_file.exists() and _has_cycles(conn):
+            owner_file.write_text(f"{agent_db.resolve()}\n")

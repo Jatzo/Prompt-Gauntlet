@@ -4,8 +4,9 @@ from pathlib import Path
 
 import pytest
 
-from arena import cli, db, llm, usage
+from arena import cli, db, judge_client, llm, usage
 from arena.config import REPO_ROOT
+from arena.judge_client import JUDGE_OWNER
 from arena.orchestrator import phase1_mock_script
 
 CASSETTE = REPO_ROOT / "tests" / "fixtures" / "phase1_cycle.cassette.jsonl"
@@ -294,7 +295,7 @@ def fake_discovery(monkeypatch):
             self.conn.commit()
             return type("Outcome", (), {"status": "done", "rounds_done": rounds, "message": ""})
 
-    monkeypatch.setattr(cli, "JudgeClient", FakeJudge)
+    monkeypatch.setattr(judge_client, "JudgeClient", FakeJudge)
     monkeypatch.setattr(cli, "DiscoveryRun", FakeRun)
     return seen
 
@@ -313,7 +314,7 @@ def test_a_discovery_run_claims_its_judge_folder_and_a_second_database_is_refuse
     judge = tmp_path / "judge"
     judge.mkdir()
     assert discover(tmp_path / "first.db", judge) == 0
-    assert (judge / cli.JUDGE_OWNER).read_text().strip() == str((tmp_path / "first.db").resolve())
+    assert (judge / JUDGE_OWNER).read_text().strip() == str((tmp_path / "first.db").resolve())
     assert discover(tmp_path / "second.db", judge) == 3
     assert "already holds the replies" in capsys.readouterr().out
     assert fake_discovery["runs"] == 1
@@ -328,7 +329,7 @@ def test_a_relative_judge_folder_is_read_from_the_repo_root_as_the_judge_reads_i
     relative = os.path.relpath(judge, REPO_ROOT)
     assert discover(tmp_path / "first.db", relative) == 0
     assert fake_discovery["judge_dirs"] == [judge.resolve()]
-    assert (judge / cli.JUDGE_OWNER).exists()
+    assert (judge / JUDGE_OWNER).exists()
 
 
 def test_the_novelty_check_on_the_mock_backend_stops_with_a_message(tmp_path, monkeypatch, capsys):
@@ -359,4 +360,23 @@ def test_a_run_that_stops_before_its_first_cycle_claims_no_judge_folder(
     cli.main(["--db", db_path, "control", "start"])
     with pytest.raises(RuntimeError):
         cli.main(["--db", db_path, "run", "--cycles", "1", "--backend", "sim"])
-    assert not (built_judge / cli.JUDGE_OWNER).exists()
+    assert not (built_judge / JUDGE_OWNER).exists()
+
+
+def test_a_run_whose_backend_is_refused_claims_no_judge_folder(
+    tmp_path, fake_discovery, monkeypatch
+):
+    """A database with cycles, refused a live backend, never starts the Judge on the new folder,
+    so it leaves no claim that would turn the next database away from an unused folder."""
+    monkeypatch.delenv("ARENA_ALLOW_LIVE", raising=False)
+    used, fresh = tmp_path / "used", tmp_path / "fresh"
+    used.mkdir()
+    fresh.mkdir()
+    assert discover(tmp_path / "first.db", used) == 0
+    code = cli.main(
+        ["--db", str(tmp_path / "first.db"), "discover", "run", "--run-id", "d", "--rounds", "1"]
+        + ["--backend", "live", "--judge-dir", str(fresh)]
+    )
+    assert code == 1
+    assert not (fresh / JUDGE_OWNER).exists()
+    assert fake_discovery["judge_dirs"] == [used.resolve()]

@@ -11,7 +11,7 @@ import pytest
 from fakes import MemoryEvalCache
 from pydantic import TypeAdapter
 
-from arena import baselines, cli, orchestrator
+from arena import baselines, cli, judge_client, orchestrator
 from arena.config import DEFAULTS, ArenaConfig
 from arena.schemas import TargetKey
 from arena.simulated import SimulatedBackend
@@ -136,7 +136,7 @@ class CapturingJudge:
 @pytest.fixture
 def captured(monkeypatch):
     CapturingJudge.requests = []
-    monkeypatch.setattr(cli, "JudgeClient", CapturingJudge)
+    monkeypatch.setattr(judge_client, "JudgeClient", CapturingJudge)
     return CapturingJudge.requests
 
 

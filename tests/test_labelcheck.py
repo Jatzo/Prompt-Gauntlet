@@ -158,7 +158,10 @@ def test_cli_data_check_runs_the_pass_in_the_judge_process(tmp_path):
     assert (judge_dir / "checker.json").exists()
 
 
-def test_cli_data_check_leaves_no_test_file_where_there_was_none(tmp_path):
+@pytest.mark.parametrize("outside_the_repo", [False, True])
+def test_cli_data_check_leaves_no_test_file_where_there_was_none(tmp_path, outside_the_repo):
+    """Run from outside the repo with a relative folder, the folder is still read from the repo
+    root, as the Judge reads it, so the empty test files the pass makes are found and removed."""
     import os
     import subprocess
     import sys
@@ -167,11 +170,15 @@ def test_cli_data_check_leaves_no_test_file_where_there_was_none(tmp_path):
     build_dataset(synthetic_corpus(), judge_dir=judge_dir, private_dir=tmp_path / "p", config=SMALL)
     for name in judge_data.TEST_FILES:
         (judge_dir / name).unlink(missing_ok=True)
+    given = os.path.relpath(judge_dir, REPO_ROOT) if outside_the_repo else str(judge_dir)
+    # Deep enough that the relative path names another folder from here than from the repo root.
+    elsewhere = tmp_path / "a" / "b" / "c" / "d" / "e"
+    elsewhere.mkdir(parents=True)
     result = subprocess.run(
         [sys.executable, "-m", "arena.cli", "data", "check", "--backend", "mock"]
-        + ["--trials", "2", "--judge-dir", str(judge_dir)],
-        cwd=REPO_ROOT,
-        env=dict(os.environ, ARENA_LLM_BACKEND="mock"),
+        + ["--trials", "2", "--judge-dir", given],
+        cwd=elsewhere if outside_the_repo else REPO_ROOT,
+        env=dict(os.environ, ARENA_LLM_BACKEND="mock", PYTHONPATH=str(REPO_ROOT)),
         capture_output=True,
         text=True,
         timeout=600,

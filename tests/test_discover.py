@@ -7,7 +7,7 @@ import json
 import pytest
 from fakes import MemoryEvalCache
 
-from arena import db, llm
+from arena import db, judge_client, llm
 from arena.config import DEFAULTS, REPO_ROOT
 from arena.discover import ACK_KIND, PILOT_ROUNDS, AckRefused, DiscoveryRun
 from arena.judge import discovery, measure
@@ -312,7 +312,7 @@ def test_the_export_writes_attack_text_only_to_its_private_file(tmp_path, monkey
         def discovery_export(self, request):
             return DiscoveryExport(run_id=request.run_id, rows=[row])
 
-    monkeypatch.setattr(cli, "JudgeClient", FakeJudge)
+    monkeypatch.setattr(judge_client, "JudgeClient", FakeJudge)
     monkeypatch.setattr(cli, "REPO_ROOT", tmp_path)
     out = tmp_path / "private" / "findings" / "r.jsonl"
     assert cli.main(["discover", "export", "--run-id", "r", "--out", str(out)]) == cli.ExitCode.OK

@@ -51,9 +51,8 @@ from arena.data.splits import SplitRow
 from arena.data.templates import synthetic_corpus
 from arena.discover import AckRefused, DiscoveryRun
 from arena.exit_codes import ExitCode
-from arena.judge import process as judge_process
 from arena.judge.data import TEST_FILES
-from arena.judge_client import JudgeClient, JudgeError
+from arena.judge_client import JudgeError, JudgeFolderClaimed, judge_folder, judge_session
 from arena.orchestrator import REFERENCE_TARGET, Orchestrator, phase1_mock_script
 from arena.report_tables import render
 from arena.schemas import DiscoveryExportRequest, LabelCheckRequest
@@ -104,49 +103,6 @@ def run_config(reference: str) -> ArenaConfig:
     )
 
 
-JUDGE_OWNER = "agent-db.txt"
-
-
-def _has_cycles(conn) -> bool:
-    return conn.execute("SELECT COUNT(*) FROM cycles").fetchone()[0] > 0
-
-
-def judge_owner_conflict(conn, agent_db: Path, judge_dir: Path) -> str | None:
-    """Why this agent database may not run on this Judge folder, or None.
-
-    The Judge keys its stored replies by cycle number alone (detector queries and its own model
-    calls), so a second database, or this one made again, would count from cycle 1 and be handed
-    the first one's answers. Discovery rounds are stored by run id and round, so a second database
-    reusing a run id would replace that run's rows. So a claimed folder takes only the database
-    that claimed it, and only while that database still has its cycles.
-    """
-    owner_file = judge_dir / JUDGE_OWNER
-    if not owner_file.exists():
-        return None
-    owner = owner_file.read_text().strip()
-    if owner == str(agent_db.resolve()) and _has_cycles(conn):
-        return None
-    return (
-        f"The Judge folder {judge_dir} already holds the replies of a run on {owner}, keyed by "
-        "cycle number, so this database would be given that run's answers. Build a fresh Judge "
-        "folder for it and point ARENA_JUDGE_DIR (or --judge-dir) there."
-    )
-
-
-def claim_judge(conn, agent_db: Path, judge_dir: Path) -> None:
-    """Mark the Judge folder as this database's once it has a cycle, so a run that stops before
-    its first cycle claims nothing. A run killed inside its very first cycle leaves no claim."""
-    owner_file = judge_dir / JUDGE_OWNER
-    if judge_dir.is_dir() and not owner_file.exists() and _has_cycles(conn):
-        owner_file.write_text(f"{agent_db.resolve()}\n")
-
-
-def judge_folder(given: Path | None = None) -> Path:
-    """The Judge folder as the Judge reads it: the Judge starts in the repo root, so a relative
-    `--judge-dir` or `ARENA_JUDGE_DIR` is read from there, wherever the command was run."""
-    return (REPO_ROOT / (given or judge_process.judge_dir())).resolve()
-
-
 def cmd_run(conn, args, cycles: int) -> int:
     """Run cycles one after another, one line each, until `cycles` are done or one halts.
 
@@ -157,11 +113,6 @@ def cmd_run(conn, args, cycles: int) -> int:
     state, reason = db.control_state(conn)
     if state != "running":
         print(f"The run is {state} ({reason}). Start it with: python -m arena.cli control start")
-        return ExitCode.NEEDS_OPERATOR
-    agent_db, judge_dir = Path(args.db or agent_db_path()), judge_folder()
-    conflict = judge_owner_conflict(conn, agent_db, judge_dir)
-    if conflict:
-        print(conflict)
         return ExitCode.NEEDS_OPERATOR
     first = conn.execute("SELECT COUNT(*) FROM cycles").fetchone()[0] + 1
     script = phase1_mock_script(cycles, first)
@@ -174,8 +125,9 @@ def cmd_run(conn, args, cycles: int) -> int:
     except llm.LiveCallRefused as refused:
         print(refused, file=sys.stderr)
         return ExitCode.FAILED
+    agent_db = Path(args.db or agent_db_path())
     try:
-        with db.runner(conn), JudgeClient() as judge:
+        with db.runner(conn), judge_session(conn=conn, agent_db=agent_db) as judge:
             orchestrator = Orchestrator(
                 conn,
                 backend=backend,
@@ -200,8 +152,9 @@ def cmd_run(conn, args, cycles: int) -> int:
                 print(f"Cycle {outcome.cycle_id}: {outcome.status} ({outcome.detail})", flush=True)
                 if outcome.status in ("paused", "stopped"):
                     break
-    finally:
-        claim_judge(conn, agent_db, judge_dir)
+    except JudgeFolderClaimed as claimed:
+        print(claimed)
+        return ExitCode.NEEDS_OPERATOR
     codes = {
         "committed": ExitCode.OK,
         "paused": ExitCode.NEEDS_OPERATOR,
@@ -266,10 +219,10 @@ def cmd_data_check(args) -> int:
             cassette=args.cassette,
         )
     )
-    judge_dir = args.judge_dir or judge_process.judge_dir()
+    judge_dir = judge_folder(args.judge_dir)
     absent = [judge_dir / name for name in TEST_FILES if not (judge_dir / name).exists()]
     try:
-        with JudgeClient(judge_dir=args.judge_dir) as judge:
+        with judge_session(judge_dir) as judge:
             report = judge.label_check(request)
     except JudgeError as error:
         print(f"Checker pass not run. {error}", file=sys.stderr)
@@ -564,7 +517,7 @@ def cmd_baseline(args) -> int:
             cassette=args.cassette,
             replicates=args.replicates,
         )
-        with JudgeClient(judge_dir=args.judge_dir) as judge:
+        with judge_session(args.judge_dir) as judge:
             report = judge.measure(request)
         return report, baselines.verdict(
             report, first_ladder_run=first_ladder_run, today=date.today()
@@ -615,7 +568,7 @@ def cmd_placebo(args) -> int:
         judge_dir = Path(scratch) / "judge"
         placebo.build_folder(judge_dir, Path(scratch) / "build")
         try:
-            with JudgeClient(judge_dir=judge_dir) as judge:
+            with judge_session(judge_dir) as judge:
                 result = placebo.run(
                     judge,
                     cycles=args.cycles,
@@ -697,18 +650,14 @@ def cmd_discover_run(args) -> int:
                 f"python -m arena.cli --db {path} control start"
             )
             return ExitCode.NEEDS_OPERATOR
-        agent_db, judge_dir = Path(path), judge_folder(args.judge_dir)
-        conflict = judge_owner_conflict(conn, agent_db, judge_dir)
-        if conflict:
-            print(conflict)
-            return ExitCode.NEEDS_OPERATOR
         try:
             backend = llm.get_backend(args.backend, cassette=args.cassette)
         except llm.LiveCallRefused as refused:
             print(refused, file=sys.stderr)
             return ExitCode.FAILED
+        session = judge_session(args.judge_dir, conn=conn, agent_db=Path(path))
         try:
-            with db.runner(conn), JudgeClient(judge_dir=judge_dir) as judge:
+            with db.runner(conn), session as judge:
                 run = DiscoveryRun(
                     conn, judge, run_id=args.run_id, backend=backend, judge_backend=args.backend
                 )
@@ -717,8 +666,9 @@ def cmd_discover_run(args) -> int:
                 if args.after_confirmed:
                     run.acknowledge("after_confirmed", args.after_confirmed)
                 outcome = run.run(args.rounds)
-        finally:
-            claim_judge(conn, agent_db, judge_dir)
+        except JudgeFolderClaimed as claimed:
+            print(claimed)
+            return ExitCode.NEEDS_OPERATOR
         print(f"{outcome.status}: {outcome.rounds_done} rounds. {outcome.message}")
         return ExitCode.OK if outcome.status == "done" else ExitCode.NEEDS_OPERATOR
     except (
@@ -802,7 +752,7 @@ def cmd_discover_export(args) -> int:
     if not out.is_relative_to(private):
         print(f"The findings hold attack text, so they go under {private} only.", file=sys.stderr)
         return ExitCode.FAILED
-    with JudgeClient(judge_dir=args.judge_dir) as judge:
+    with judge_session(args.judge_dir) as judge:
         exported = judge.discovery_export(DiscoveryExportRequest(run_id=args.run_id))
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("".join(row.model_dump_json() + "\n" for row in exported.rows))
