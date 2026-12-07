@@ -158,6 +158,29 @@ def test_cli_data_check_runs_the_pass_in_the_judge_process(tmp_path):
     assert (judge_dir / "checker.json").exists()
 
 
+def test_cli_data_check_leaves_no_test_file_where_there_was_none(tmp_path):
+    import os
+    import subprocess
+    import sys
+
+    judge_dir = tmp_path / "judge"
+    build_dataset(synthetic_corpus(), judge_dir=judge_dir, private_dir=tmp_path / "p", config=SMALL)
+    for name in judge_data.TEST_FILES:
+        (judge_dir / name).unlink(missing_ok=True)
+    result = subprocess.run(
+        [sys.executable, "-m", "arena.cli", "data", "check", "--backend", "mock"]
+        + ["--trials", "2", "--judge-dir", str(judge_dir)],
+        cwd=REPO_ROOT,
+        env=dict(os.environ, ARENA_LLM_BACKEND="mock"),
+        capture_output=True,
+        text=True,
+        timeout=600,
+    )
+    assert result.returncode == 0, result.stderr
+    assert [name for name in judge_data.TEST_FILES if (judge_dir / name).exists()] == []
+    assert judge_data.verify_test_set(REPO_ROOT, judge_dir) == "placeholder"
+
+
 def test_only_confirmed_attacks_have_their_impact_class_changed(built):
     judge_dir, context = built
     before = {

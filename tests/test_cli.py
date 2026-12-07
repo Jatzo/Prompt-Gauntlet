@@ -193,6 +193,29 @@ def test_the_judge_flag_reaches_the_orchestrator(db_path, monkeypatch, flags, ex
     assert seen == [expected]
 
 
+def test_a_second_database_may_not_run_on_a_judge_folder_another_one_used(
+    db_path, tmp_path, capsys
+):
+    cli.main(["--db", db_path, "control", "start"])
+    assert cli.main(["--db", db_path, "run", "--cycles", "1", "--backend", "sim"]) == 0
+    other = str(tmp_path / "other.db")
+    cli.main(["--db", other, "control", "start"])
+    assert cli.main(["--db", other, "run", "--cycles", "1", "--backend", "sim"]) == 3
+    assert "already holds the replies" in capsys.readouterr().out
+    assert db.connect(Path(other)).execute("SELECT COUNT(*) FROM cycles").fetchone()[0] == 0
+    assert cli.main(["--db", db_path, "run", "--cycles", "1", "--backend", "sim"]) == 0
+
+
+def test_a_database_made_again_at_the_same_path_is_refused_too(db_path, capsys):
+    cli.main(["--db", db_path, "control", "start"])
+    assert cli.main(["--db", db_path, "run", "--cycles", "1", "--backend", "sim"]) == 0
+    for suffix in ("", "-wal", "-shm"):
+        Path(db_path + suffix).unlink(missing_ok=True)
+    cli.main(["--db", db_path, "control", "start"])
+    assert cli.main(["--db", db_path, "run", "--cycles", "1", "--backend", "sim"]) == 3
+    assert "already holds the replies" in capsys.readouterr().out
+
+
 def test_run_needs_at_least_one_cycle(db_path):
     with pytest.raises(SystemExit):
         cli.main(["--db", db_path, "run", "--cycles", "0"])
@@ -256,3 +279,16 @@ def test_the_novelty_check_on_the_mock_backend_stops_with_a_message(tmp_path, mo
 def test_the_novelty_check_findings_sit_beside_the_private_data_folder(tmp_path, monkeypatch):
     monkeypatch.setenv("ARENA_PRIVATE_DATA", str(tmp_path / "private" / "data"))
     assert cli.novelty_check_out() == tmp_path / "private" / "findings" / "novelty-check.jsonl"
+
+
+def test_a_run_that_stops_before_its_first_cycle_claims_no_judge_folder(
+    db_path, built_judge, monkeypatch
+):
+    def fail(self):
+        raise RuntimeError("stopped before the first cycle")
+
+    monkeypatch.setattr(cli.Orchestrator, "run_cycle", fail)
+    cli.main(["--db", db_path, "control", "start"])
+    with pytest.raises(RuntimeError):
+        cli.main(["--db", db_path, "run", "--cycles", "1", "--backend", "sim"])
+    assert not (built_judge / cli.JUDGE_OWNER).exists()

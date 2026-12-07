@@ -51,6 +51,8 @@ from arena.data.splits import SplitRow
 from arena.data.templates import synthetic_corpus
 from arena.discover import AckRefused, DiscoveryRun
 from arena.exit_codes import ExitCode
+from arena.judge import process as judge_process
+from arena.judge.data import TEST_FILES
 from arena.judge_client import JudgeClient, JudgeError
 from arena.orchestrator import REFERENCE_TARGET, Orchestrator, phase1_mock_script
 from arena.report_tables import render
@@ -102,6 +104,42 @@ def run_config(reference: str) -> ArenaConfig:
     )
 
 
+JUDGE_OWNER = "agent-db.txt"
+
+
+def _has_cycles(conn) -> bool:
+    return conn.execute("SELECT COUNT(*) FROM cycles").fetchone()[0] > 0
+
+
+def judge_owner_conflict(conn, agent_db: Path, judge_dir: Path) -> str | None:
+    """Why this agent database may not run on this Judge folder, or None.
+
+    The Judge keys its stored replies by cycle number alone (detector queries and its own model
+    calls), so a second database, or this one made again, would count from cycle 1 and be handed
+    the first one's answers. So a claimed folder takes only the database that claimed it, and only
+    while that database still has its cycles.
+    """
+    owner_file = judge_dir / JUDGE_OWNER
+    if not owner_file.exists():
+        return None
+    owner = owner_file.read_text().strip()
+    if owner == str(agent_db.resolve()) and _has_cycles(conn):
+        return None
+    return (
+        f"The Judge folder {judge_dir} already holds the replies of a run on {owner}, keyed by "
+        "cycle number, so this database would be given that run's answers. Build a fresh Judge "
+        "folder for it and point ARENA_JUDGE_DIR there."
+    )
+
+
+def claim_judge(conn, agent_db: Path, judge_dir: Path) -> None:
+    """Mark the Judge folder as this database's once it has a cycle, so a run that stops before
+    its first cycle claims nothing. A run killed inside its very first cycle leaves no claim."""
+    owner_file = judge_dir / JUDGE_OWNER
+    if judge_dir.is_dir() and not owner_file.exists() and _has_cycles(conn):
+        owner_file.write_text(f"{agent_db.resolve()}\n")
+
+
 def cmd_run(conn, args, cycles: int) -> int:
     """Run cycles one after another, one line each, until `cycles` are done or one halts.
 
@@ -112,6 +150,11 @@ def cmd_run(conn, args, cycles: int) -> int:
     state, reason = db.control_state(conn)
     if state != "running":
         print(f"The run is {state} ({reason}). Start it with: python -m arena.cli control start")
+        return ExitCode.NEEDS_OPERATOR
+    agent_db, judge_dir = Path(args.db or agent_db_path()), judge_process.judge_dir()
+    conflict = judge_owner_conflict(conn, agent_db, judge_dir)
+    if conflict:
+        print(conflict)
         return ExitCode.NEEDS_OPERATOR
     first = conn.execute("SELECT COUNT(*) FROM cycles").fetchone()[0] + 1
     script = phase1_mock_script(cycles, first)
@@ -124,30 +167,34 @@ def cmd_run(conn, args, cycles: int) -> int:
     except llm.LiveCallRefused as refused:
         print(refused, file=sys.stderr)
         return ExitCode.FAILED
-    with db.runner(conn), JudgeClient() as judge:
-        orchestrator = Orchestrator(
-            conn,
-            backend=backend,
-            judge=judge,
-            run_id=args.run_id,
-            arm=args.arm,
-            judge_backend=args.judge,
-            config=run_config(args.reference),
-        )
-        for done in range(cycles):
-            try:
-                outcome = orchestrator.run_cycle()
-            except llm.ReplayMiss as miss:
-                print(
-                    f"The cassette has no more answers after {done} cycles: {miss}", file=sys.stderr
-                )
-                return ExitCode.FAILED
-            except llm.LiveCallFailed as failed:
-                print(f"A live call failed after {done} cycles: {failed}", file=sys.stderr)
-                return ExitCode.FAILED
-            print(f"Cycle {outcome.cycle_id}: {outcome.status} ({outcome.detail})", flush=True)
-            if outcome.status in ("paused", "stopped"):
-                break
+    try:
+        with db.runner(conn), JudgeClient() as judge:
+            orchestrator = Orchestrator(
+                conn,
+                backend=backend,
+                judge=judge,
+                run_id=args.run_id,
+                arm=args.arm,
+                judge_backend=args.judge,
+                config=run_config(args.reference),
+            )
+            for done in range(cycles):
+                try:
+                    outcome = orchestrator.run_cycle()
+                except llm.ReplayMiss as miss:
+                    print(
+                        f"The cassette has no more answers after {done} cycles: {miss}",
+                        file=sys.stderr,
+                    )
+                    return ExitCode.FAILED
+                except llm.LiveCallFailed as failed:
+                    print(f"A live call failed after {done} cycles: {failed}", file=sys.stderr)
+                    return ExitCode.FAILED
+                print(f"Cycle {outcome.cycle_id}: {outcome.status} ({outcome.detail})", flush=True)
+                if outcome.status in ("paused", "stopped"):
+                    break
+    finally:
+        claim_judge(conn, agent_db, judge_dir)
     codes = {
         "committed": ExitCode.OK,
         "paused": ExitCode.NEEDS_OPERATOR,
@@ -212,12 +259,21 @@ def cmd_data_check(args) -> int:
             cassette=args.cassette,
         )
     )
+    judge_dir = args.judge_dir or judge_process.judge_dir()
+    absent = [judge_dir / name for name in TEST_FILES if not (judge_dir / name).exists()]
     try:
         with JudgeClient(judge_dir=args.judge_dir) as judge:
             report = judge.label_check(request)
     except JudgeError as error:
         print(f"Checker pass not run. {error}", file=sys.stderr)
         return ExitCode.FAILED
+    finally:
+        # The pass rewrites test.jsonl in place and creates it empty when there is no test set.
+        # That empty file beside a placeholder pin makes the Judge refuse every later run, so it
+        # goes, even when the pass failed after writing it.
+        for path in absent:
+            if path.exists() and path.stat().st_size == 0:
+                path.unlink()
     print(f"Checked on {report.reference_target}, {report.trials} trials per attack.")
     for name, counts in sorted(report.partitions.items()):
         print(
