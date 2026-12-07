@@ -473,7 +473,7 @@ source is checked against a primary source in [docs/references.md](docs/referenc
 | Live baseline | 1 to 5 November 2026, ended invalid (exit 4) |
 | Part 2 run | 7 November 2026, 30 rounds |
 | Live arena | 8 November 2026, two cycles, stopped by the provider's safeguards |
-| Tests | 2,305, none of them live |
+| Tests | 2,309, none of them live |
 
 ## Run it
 

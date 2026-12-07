@@ -48,6 +48,41 @@ def test_a_session_claims_its_folder_once_the_database_has_a_cycle(conn, tmp_pat
         assert judge.ping()
 
 
+def test_a_session_whose_block_fails_still_claims_once_there_is_a_cycle(
+    conn, tmp_path, built_judge
+):
+    agent_db = tmp_path / "arena.db"
+    with pytest.raises(RuntimeError, match="stopped mid-cycle"):
+        with judge_session(built_judge, conn=conn, agent_db=agent_db):
+            add_cycle(conn)
+            raise RuntimeError("stopped mid-cycle")
+    assert (built_judge / JUDGE_OWNER).read_text().strip() == str(agent_db.resolve())
+
+
+def test_a_folder_claimed_by_this_database_is_refused_once_its_cycles_are_gone(
+    conn, tmp_path, built_judge
+):
+    """The same path made again starts from cycle 1, so it would be handed the old replies."""
+    agent_db = tmp_path / "arena.db"
+    (built_judge / JUDGE_OWNER).write_text(f"{agent_db.resolve()}\n")
+    with pytest.raises(JudgeFolderClaimed):
+        with judge_session(built_judge, conn=conn, agent_db=agent_db):
+            pass
+
+
+def test_a_judge_that_fails_to_start_raises_and_claims_nothing_without_a_cycle(
+    conn, tmp_path, built_judge, monkeypatch
+):
+    def no_start(*args, **kwargs):
+        raise OSError("no interpreter")
+
+    monkeypatch.setattr(judge_client.subprocess, "Popen", no_start)
+    with pytest.raises(OSError, match="no interpreter"):
+        with judge_session(built_judge, conn=conn, agent_db=tmp_path / "arena.db"):
+            pass
+    assert not (built_judge / JUDGE_OWNER).exists()
+
+
 def test_a_folder_claimed_by_another_database_is_refused_before_the_judge_starts(
     conn, tmp_path, built_judge, monkeypatch
 ):
@@ -63,13 +98,17 @@ def test_a_folder_claimed_by_another_database_is_refused_before_the_judge_starts
     assert (built_judge / JUDGE_OWNER).read_text().strip() == str(tmp_path / "first.db")
 
 
-def test_a_session_takes_the_database_connection_and_path_together(conn, built_judge):
+@pytest.mark.parametrize("half", ["conn", "agent_db"])
+def test_a_session_takes_the_database_connection_and_path_together(
+    conn, tmp_path, built_judge, half
+):
+    given = {"conn": conn} if half == "conn" else {"agent_db": tmp_path / "arena.db"}
     with pytest.raises(ValueError, match="together"):
-        with judge_session(built_judge, conn=conn):
+        with judge_session(built_judge, **given):
             pass
 
 
-def test_a_session_without_a_database_neither_checks_nor_claims(conn, tmp_path, built_judge):
+def test_a_session_without_a_database_is_not_refused_by_a_claim(conn, tmp_path, built_judge):
     (built_judge / JUDGE_OWNER).write_text(f"{tmp_path / 'first.db'}\n")
     with judge_session(Path(os.path.relpath(built_judge, REPO_ROOT))) as judge:
         assert judge.ping()

@@ -170,15 +170,18 @@ def test_cli_data_check_leaves_no_test_file_where_there_was_none(tmp_path, outsi
     build_dataset(synthetic_corpus(), judge_dir=judge_dir, private_dir=tmp_path / "p", config=SMALL)
     for name in judge_data.TEST_FILES:
         (judge_dir / name).unlink(missing_ok=True)
-    given = os.path.relpath(judge_dir, REPO_ROOT) if outside_the_repo else str(judge_dir)
-    # Deep enough that the relative path names another folder from here than from the repo root.
-    elsewhere = tmp_path / "a" / "b" / "c" / "d" / "e"
-    elsewhere.mkdir(parents=True)
+    given, cwd = str(judge_dir), REPO_ROOT
+    if outside_the_repo:
+        # Deep enough that the relative path names another folder from here than from the repo root.
+        given, cwd = os.path.relpath(judge_dir, REPO_ROOT), tmp_path / "a" / "b" / "c" / "d" / "e"
+        cwd.mkdir(parents=True)
+        assert (cwd / given).resolve() != judge_dir.resolve()
+    search_path = os.pathsep.join(filter(None, [str(REPO_ROOT), os.environ.get("PYTHONPATH")]))
     result = subprocess.run(
         [sys.executable, "-m", "arena.cli", "data", "check", "--backend", "mock"]
         + ["--trials", "2", "--judge-dir", given],
-        cwd=elsewhere if outside_the_repo else REPO_ROOT,
-        env=dict(os.environ, ARENA_LLM_BACKEND="mock", PYTHONPATH=str(REPO_ROOT)),
+        cwd=cwd,
+        env=dict(os.environ, ARENA_LLM_BACKEND="mock", PYTHONPATH=search_path),
         capture_output=True,
         text=True,
         timeout=600,
