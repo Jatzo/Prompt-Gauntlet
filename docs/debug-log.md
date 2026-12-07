@@ -305,3 +305,25 @@ will record the current file, which is the one it was checked on.
 
 **Regression test.**
 `tests/test_novelty_check.py::test_a_database_started_on_another_train_file_is_refused_before_any_call`
+
+## `data check` could leave an empty test file behind when run from outside the repo
+
+**Architecture review, 7 December 2026.**
+
+**What broke.** The checker pass writes `test.jsonl` even when there is no test set, so `data
+check` notes which test files were missing and removes them again if they come back empty. It
+read a relative `--judge-dir` from the folder the command was run in, while the Judge reads it
+from the repo root. Run from anywhere else, it looked in the wrong folder, removed nothing, and
+left an empty `test.jsonl` beside the placeholder pin, which makes the Judge refuse every later
+run on that folder. It never happened on a real build: every check so far was run from the repo
+root.
+
+**How it was found.** Moving the six places that start the Judge into one module showed that two
+of them read the folder one way and four another.
+
+**The fix.** `arena/judge_client.py` now resolves the Judge folder for every start, the same way
+the Judge does, and holds the claim check that `run` and `discover run` use. `data check` takes
+its list of missing files from that resolved folder.
+
+**Regression test.**
+`tests/test_labelcheck.py::test_cli_data_check_leaves_no_test_file_where_there_was_none[True]`
