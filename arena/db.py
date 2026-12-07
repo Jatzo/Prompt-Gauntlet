@@ -10,7 +10,7 @@ import os
 import socket
 import sqlite3
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -306,11 +306,9 @@ def check_integrity(conn: sqlite3.Connection) -> None:
     if rows == ["ok"]:
         return
     detail = "; ".join(str(row) for row in rows[:5])
-    try:
+    # Too damaged to record the pause: the raise below still stops the run.
+    with suppress(sqlite3.Error):
         set_control(conn, "paused", f"database integrity check failed: {detail}")
-    except sqlite3.Error:
-        # Too damaged to record the pause. The raise below still stops the run.
-        pass
     raise DatabaseIntegrityError(
         f"Database integrity check failed ({detail}). The run is paused. "
         "Restore the last snapshot before resuming."
@@ -401,12 +399,12 @@ def runner(conn: sqlite3.Connection) -> Iterator[None]:
     pid, host = os.getpid(), socket.gethostname()
     with transaction(conn):
         row = conn.execute("SELECT pid, host, claimed_at FROM runner WHERE id = 1").fetchone()
-        if row is not None and (row["pid"], row["host"]) != (pid, host):
-            if _alive(row["pid"], row["host"]):
-                raise RunnerBusy(
-                    f"Process {row['pid']} on {row['host']} has been running cycles since "
-                    f"{row['claimed_at']}. Wait for it to finish, or stop it first."
-                )
+        mine = row is None or (row["pid"], row["host"]) == (pid, host)
+        if not mine and _alive(row["pid"], row["host"]):
+            raise RunnerBusy(
+                f"Process {row['pid']} on {row['host']} has been running cycles since "
+                f"{row['claimed_at']}. Wait for it to finish, or stop it first."
+            )
         conn.execute(
             "INSERT OR REPLACE INTO runner (id, pid, host, claimed_at) VALUES (1, ?, ?, ?)",
             (pid, host, now()),

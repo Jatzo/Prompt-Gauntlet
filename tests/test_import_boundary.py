@@ -65,10 +65,9 @@ def _resolve(node: ast.ImportFrom, package: str) -> str:
 
 def test_the_agent_package_has_modules_to_scan():
     assert {path.stem for path in AGENTS.glob("*.py")} >= {
-        "ceo",
-        "researcher",
         "attacker",
         "defender",
+        "discovery_attacker",
     }
 
 

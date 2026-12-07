@@ -29,7 +29,6 @@ import pydantic
 from arena import db
 from arena.cycle import FINISHED
 from arena.memory.shortlist import EXPLORE
-from arena.orchestrator import STEPS
 from arena.schemas import DetectorConfig, JudgeReport
 from arena.taxonomy import TECHNIQUES
 
@@ -37,8 +36,7 @@ from arena.taxonomy import TECHNIQUES
 # backend can never pass its numbers off as measurements.
 LIVE_BACKENDS = frozenset({"live", "record"})
 IN_PROGRESS = "in progress"
-# What a committed cycle must leave behind. Add to it as later steps join the cycle. The control
-# arm has no CEO, so no post-mortem.
+# What a committed cycle must leave behind. The control arm has no CEO, so no post-mortem.
 REQUIRED_EPISODES = ("plan", "judge_report", "postmortem")
 CONTROL_REQUIRED_EPISODES = ("plan", "judge_report", "control_move")
 # Kept apart from memory.EPISODE_KINDS on purpose: a kind added there without being taught to this
@@ -56,8 +54,6 @@ KNOWN_EPISODES = (
 )
 # Events whose detail carries why a cycle was rolled back. The reason is free text: private only.
 ROLLBACK_EVENTS = ("cycle_skipped", "cycle_abandoned")
-# The cycle step that will patch the defence. Until it exists, a cycle's defence reads "not wired".
-DEFENCE_STEP = "defend"
 STANDING = {
     "baseline": "baseline",
     "candidate": "candidate",
@@ -427,7 +423,7 @@ def _defence(conn: sqlite3.Connection, cycle_id: int) -> list[dict] | str:
         (cycle_id,),
     ).fetchall()
     if not rows:
-        return "no change" if DEFENCE_STEP in STEPS else "not wired"
+        return "no change"
     changes = []
     for row in rows:
         after = DetectorConfig.model_validate_json(row["config"]).model_dump(mode="json")
