@@ -14,7 +14,7 @@ import sys
 # `VOICE.md` would otherwise slip past a rule written for `voice.md`.
 FORBIDDEN = re.compile(
     r"^(private|runs)/"
-    r"|\.db$"
+    r"|\.db(-wal|-shm)?$"
     r"|(^|/)voice\.md$"
     r"|(^|/)CLAUDE\.md$"
     r"|(^|/)\.env(\.[^/]*)?$"
@@ -30,13 +30,11 @@ CASSETTE_HOME = "tests/fixtures/"
 
 def forbidden_paths(paths: list[str]) -> list[str]:
     """Return every path that must not be tracked, in input order."""
-    bad = []
-    for path in paths:
-        if FORBIDDEN.search(path):
-            bad.append(path)
-        elif CASSETTE.search(path) and not path.startswith(CASSETTE_HOME):
-            bad.append(path)
-    return bad
+    return [
+        path
+        for path in paths
+        if FORBIDDEN.search(path) or (CASSETTE.search(path) and not path.startswith(CASSETTE_HOME))
+    ]
 
 
 def tracked_paths() -> list[str]:

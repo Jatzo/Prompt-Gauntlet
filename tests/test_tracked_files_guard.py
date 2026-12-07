@@ -10,6 +10,8 @@ BAD = [
     "runs/default/evidence/private/cycles.jsonl",
     "runs/default/evidence/public/report.md",
     "anything/else.db",
+    "anything/else.db-wal",
+    "anything/else.db-shm",
     "voice.md",
     "VOICE.md",
     "docs/Voice.md",
