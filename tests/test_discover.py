@@ -83,7 +83,6 @@ def lab(tmp_path, monkeypatch):
             judge,
             run_id="run1",
             backend=backend,
-            judge_backend="mock",
             private_dir=tmp_path / "private",
         )
         return run, backend
@@ -235,7 +234,6 @@ def test_a_schema_spike_records_the_round_as_refused_and_pauses_without_asking_a
         judge,
         run_id="run1",
         backend=backend,
-        judge_backend="mock",
         config=spiky,
         private_dir=None,
     )
@@ -335,7 +333,6 @@ def test_a_run_whose_only_round_was_declined_refuses_another_backend(lab, tmp_pa
             judge,
             run_id="run1",
             backend=backend,
-            judge_backend="mock",
             private_dir=tmp_path / "private",
         )
 
@@ -345,3 +342,63 @@ def test_a_run_whose_only_round_was_declined_refuses_another_backend(lab, tmp_pa
     with pytest.raises(llm.MixedBackends, match="mock-other"):
         run_with(other).run(2)
     assert other.requests == [] and judge.calls == []
+
+
+def test_a_replay_backend_is_refused_before_anything_is_stored(lab, tmp_path):
+    """A cassette holds the Attacker's calls, never the targets' answers, so the Judge could
+    not screen a replayed round."""
+    _, judge, _, conn = lab
+    cassette = tmp_path / "attacker.cassette"
+    cassette.write_text("")
+    with pytest.raises(ValueError, match="replay"):
+        DiscoveryRun(
+            conn,
+            judge,
+            run_id="run1",
+            backend=llm.ReplayBackend(cassette),
+            private_dir=tmp_path / "private",
+        )
+    pins = conn.execute("SELECT COUNT(*) FROM events WHERE kind = ?", (llm.BACKEND_EVENT,))
+    assert pins.fetchone()[0] == 0
+    assert conn.execute("SELECT COUNT(*) FROM cycles").fetchone()[0] == 0
+    assert judge.calls == []
+
+
+@pytest.mark.parametrize("kind", ["mock", "live"])
+def test_the_judge_screens_on_the_backend_the_attacker_runs_on(lab, tmp_path, kind):
+    _, _, _, conn = lab
+
+    class Stop(Exception):
+        pass
+
+    class SpyJudge:
+        def __init__(self):
+            self.backends = []
+
+        def discovery_check(self, request):
+            self.backends.append(request.backend)
+            raise Stop
+
+    backend = Recording(script={STEP: [batch()]})
+    backend.kind = kind
+    judge = SpyJudge()
+    run = DiscoveryRun(
+        conn, judge, run_id="run1", backend=backend, private_dir=tmp_path / "private"
+    )
+    with pytest.raises(Stop):
+        run.run(1)
+    assert judge.backends == [kind]
+
+
+def test_the_cli_has_no_replay_mode_for_discovery(tmp_path, capsys):
+    from arena import cli
+
+    path = tmp_path / "discovery-agent.db"
+    with pytest.raises(SystemExit) as refused:
+        cli.main(
+            ["--db", str(path), "discover", "run", "--run-id", "r", "--rounds", "1"]
+            + ["--backend", "replay"]
+        )
+    assert refused.value.code == 2
+    assert "invalid choice: 'replay'" in capsys.readouterr().err
+    assert not path.exists()

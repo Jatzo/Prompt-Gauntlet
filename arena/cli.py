@@ -654,16 +654,14 @@ def cmd_discover_run(args) -> int:
             )
             return ExitCode.NEEDS_OPERATOR
         try:
-            backend = llm.get_backend(args.backend, cassette=args.cassette)
+            backend = llm.get_backend(args.backend)
         except llm.LiveCallRefused as refused:
             print(refused, file=sys.stderr)
             return ExitCode.FAILED
         session = judge_session(args.judge_dir, conn=conn, agent_db=Path(path))
         try:
             with db.runner(conn), session as judge:
-                run = DiscoveryRun(
-                    conn, judge, run_id=args.run_id, backend=backend, judge_backend=args.backend
-                )
+                run = DiscoveryRun(conn, judge, run_id=args.run_id, backend=backend)
                 if args.pilot_reviewed:
                     run.acknowledge("pilot_reviewed", args.pilot_reviewed)
                 if args.after_confirmed:
@@ -857,8 +855,7 @@ def main(argv: list[str] | None = None) -> int:
     discover_run = discover.add_parser("run")
     discover_run.add_argument("--run-id", required=True)
     discover_run.add_argument("--rounds", type=int, required=True)
-    discover_run.add_argument("--backend", choices=("mock", "replay", "live"), default="mock")
-    discover_run.add_argument("--cassette", type=Path, default=None)
+    discover_run.add_argument("--backend", choices=("mock", "live"), default="mock")
     discover_run.add_argument("--judge-dir", type=Path, default=None)
     discover_run.add_argument(
         "--pilot-reviewed", metavar="NOTE", default=None, help="carry on past the pilot review"

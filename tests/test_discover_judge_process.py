@@ -35,7 +35,6 @@ def test_one_round_runs_through_the_real_judge_process(tmp_path, monkeypatch):
             judge,
             run_id="preflight",
             backend=backend,
-            judge_backend="mock",
             private_dir=tmp_path / "private",
         )
         outcome = run.run(1)

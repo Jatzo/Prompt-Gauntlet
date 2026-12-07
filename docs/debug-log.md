@@ -353,3 +353,25 @@ stop for the operator when it refuses. The novelty check's own whole-database ch
 `tests/test_orchestrator.py::test_a_cycle_resumed_after_its_attack_with_another_backend_is_refused`,
 `tests/test_novelty_check.py::test_a_check_whose_every_chunk_was_declined_still_refuses_another_backend`,
 `tests/test_discover.py::test_a_run_whose_only_round_was_declined_refuses_another_backend`
+
+## `discover run --backend replay` stored an Attacker call the Judge then refused
+
+**Architecture review, 7 December 2026.**
+
+**What broke.** `discover run` passed its `--backend` word to the Judge as the targets' backend.
+For replay the Judge needs a cassette of target answers, which `discover run` never sent and no
+command records: a cassette holds only the agents' calls. So a replay round stored the Attacker's
+call and then the Judge refused the screening. No replay discovery run was ever made; part 2 ran
+live.
+
+**How it was found.** The architecture review found two values for one run mode: the Attacker's
+backend and the Judge's, set from the same flag by `discover run` and from separate flags by `run`.
+
+**The fix.** A discovery run takes the Judge's backend from the kind of backend its Attacker runs
+on, mock or live, so the two cannot disagree. A replay backend is refused before anything is
+stored, and `discover run` no longer offers `replay` or `--cassette`.
+
+**Regression tests.**
+`tests/test_discover.py::test_a_replay_backend_is_refused_before_anything_is_stored`,
+`tests/test_discover.py::test_the_judge_screens_on_the_backend_the_attacker_runs_on`,
+`tests/test_discover.py::test_the_cli_has_no_replay_mode_for_discovery`

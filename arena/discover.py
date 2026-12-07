@@ -97,15 +97,21 @@ class DiscoveryRun:
         *,
         run_id: str,
         backend: llm.Backend,
-        judge_backend: Literal["mock", "replay", "live"],
         config: ArenaConfig = DEFAULTS,
         root: Path = REPO_ROOT,
         private_dir: Path | None = None,
     ):
+        # The Judge screens on the kind of model the Attacker runs on. A cassette holds the
+        # Attacker's calls but not the targets' answers, so a replayed round could not be screened.
+        if backend.kind not in ("mock", "live"):
+            raise ValueError(
+                f"A discovery run screens on mock or live targets; a {backend.kind} backend has "
+                "no target answers to give the Judge."
+            )
         # Before anything is recorded, an acknowledgement included.
         llm.pin_backend(conn, backend)
         self.conn, self.judge, self.run_id = conn, judge, run_id
-        self.backend, self.judge_backend = backend, judge_backend
+        self.backend = backend
         self.config, self.root = config, root
         self.novelty = RunNovelty(
             conn,
@@ -241,7 +247,7 @@ class DiscoveryRun:
                 round=number,
                 attacks=batch.attacks,
                 target=screening_target(),
-                backend=self.judge_backend,
+                backend=self.backend.kind,
                 trials=DEFAULTS.discovery_trials,
                 seed=self.config.seed,
             )
@@ -254,7 +260,7 @@ class DiscoveryRun:
                 DiscoveryConfirmRequest(
                     run_id=self.run_id,
                     round=number,
-                    backend=self.judge_backend,
+                    backend=self.backend.kind,
                     seed=self.config.seed,
                 )
             )
