@@ -39,7 +39,7 @@ TOOLS: dict[str, type[pydantic.BaseModel]] = {
     "submit_rewordings": RewordBatch,
 }
 
-# PLAN.md section 5. The case-study writer and the Judge's grader get no tools.
+# PLAN section 5. The case-study writer and the Judge's grader get no tools.
 ALLOWLISTS: dict[str, frozenset[str]] = {
     "ceo": frozenset({"propose_plan", "write_postmortem", "propose_lesson", "ask_operator"}),
     "researcher": frozenset({"read_approved_source", "submit_technique_record"}),

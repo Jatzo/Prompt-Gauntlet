@@ -5,8 +5,8 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "prompt-gauntlet"
 version = "0.1.0"
-description = "Self-improving prompt-injection defence, measured end to end against an adaptive attacker."
-readme = "PLAN.md"
+description = "Measures whether published prompt-injection attacks still work on current models."
+readme = "README.md"
 license = "MIT"
 requires-python = ">=3.12"
 dependencies = [

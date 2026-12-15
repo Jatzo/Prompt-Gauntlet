@@ -9,14 +9,14 @@ import re
 import subprocess
 import sys
 
-# PLAN.md section 12b.9, plus CLAUDE.md (kept private), .env files, and the data/test rule anchored
-# so only the exact hash file is allowed. Case-insensitive: git on Linux is case-sensitive, so
-# `VOICE.md` would otherwise slip past a rule written for `voice.md`.
+# PLAN section 12b.9, plus the working files (CLAUDE.md, PLAN.md, PROGRESS.md), .env files, and the
+# data/test rule anchored so only the exact hash file is allowed. Case-insensitive: git on Linux is
+# case-sensitive, so `VOICE.md` would otherwise slip past a rule written for `voice.md`.
 FORBIDDEN = re.compile(
     r"^(private|runs)/"
     r"|\.db(-wal|-shm)?$"
     r"|(^|/)voice\.md$"
-    r"|(^|/)CLAUDE\.md$"
+    r"|(^|/)(CLAUDE|PLAN|PROGRESS)\.md$"
     r"|(^|/)\.env(\.[^/]*)?$"
     r"|^data/test(?!\.sha256$)",
     re.IGNORECASE,

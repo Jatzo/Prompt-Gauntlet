@@ -152,6 +152,14 @@ across every partition except the sealed test set, and train:
 So a detector could score well by spotting the placeholder alone. The first live baseline (below)
 showed the placeholder is not the main shortcut.
 
+## The placebo test in mock mode (29 October)
+
+300 null cycles on simulated models, on a synthetic folder five times the test sizes. The keep rule
+kept 1 of 300 (0.3%, upper bound 1.6%, under the 5% limit). Both determinism checks were rejected
+with a gain of exactly 0. The positive control was kept in 20 of 30. The attack-success condition
+alone rejected 154 of the 300 on noise. Mock draws have no item difficulty, so this vouches only for
+keeps made by the simulated Judge.
+
 ## The first live baseline (1 to 5 November)
 
 The full baseline ran at 5 trials a pair, in six starts over five days, and finished on 5 November

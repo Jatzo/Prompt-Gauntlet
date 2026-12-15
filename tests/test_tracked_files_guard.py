@@ -18,6 +18,8 @@ BAD = [
     ".env",
     "config/.env.local",
     "CLAUDE.md",
+    "PLAN.md",
+    "docs/PROGRESS.md",
     "data/test.jsonl",
     "data/test_adaptive.jsonl",
     "data/test.sha256.bak",
@@ -27,7 +29,7 @@ BAD = [
 ]
 
 GOOD = [
-    "PLAN.md",
+    "docs/limitations.md",
     "data/test.sha256",
     "data/public_dev.jsonl",
     "arena/db.py",

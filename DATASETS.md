@@ -29,4 +29,4 @@ Not in the build:
 - Tatoeba ([Helsinki-NLP/tatoeba_mt](https://huggingface.co/datasets/Helsinki-NLP/tatoeba_mt), CC-BY
   2.0, attribution) is approved but was not fetched: its files are gated.
 
-Candidate sources that are not used are listed in `docs/resources.md`.
+Only sources that are used are listed here.

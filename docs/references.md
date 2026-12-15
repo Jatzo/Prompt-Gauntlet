@@ -37,6 +37,6 @@ Every source is checked against a primary source (arXiv abstract page, publisher
 - Entry 15: the title has no "SoK:" prefix, though it is listed elsewhere with one.
 - Entry 17: listed elsewhere as "ToolHijacker"; that name is not in the arXiv title or abstract, so cite the arXiv title.
 - Entry 24: the page title differs from its address, which names WebPilot; the content matches.
-- Not added, because no primary source could be read on 2026-10-31: OpenAI's "Continuously hardening ChatGPT Atlas against prompt injection" (the page returned HTTP 403), and WithSecure's "Synthetic Recollections" case study (its address now redirects to an index). Both are in `docs/resources.md` as unverified reading.
+- Not added, because no primary source could be read on 2026-10-31: OpenAI's "Continuously hardening ChatGPT Atlas against prompt injection" (the page returned HTTP 403), and WithSecure's "Synthetic Recollections" case study (its address now redirects to an index). I have not verified either.
 - Entry 14 (Gandalf): there is no paper and so no authors. A Check Point press release of 16 September 2025 confirms Lakera runs Gandalf and announced its acquisition. The root address now redirects to another Lakera game, so the original address may have moved. Do not state a launch year.
 - Entries 1, 2, 4, 7, 8, 9 and 13 are cited as arXiv preprints: their abstract pages show no peer-reviewed venue.

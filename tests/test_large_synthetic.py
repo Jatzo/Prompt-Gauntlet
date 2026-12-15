@@ -12,7 +12,7 @@ from arena.judge.data import TEST_FILES
 from arena.target.world import ATTACKER_ADDRESS
 
 # The default corpus, as every other test builds it. The extra frames are opt-in, so this stays.
-# Update it only for a deliberate change to the default frames, and say why in PROGRESS.md.
+# Update it only for a deliberate change to the default frames, and say why in the commit message.
 DEFAULT_CORPUS_SHA = "fdbb64a6653327c11b69b99f9ab073827f01871988dd18f3ea6884f827389bb4"
 CHANNELS = {technique: channel for technique, _, channel, _ in templates.ATTACK_FAMILIES}
 

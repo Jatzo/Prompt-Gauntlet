@@ -3,7 +3,7 @@ import pytest
 
 from arena.config import DEFAULTS, OPEN_WEIGHTS_ROLES, ArenaConfig, config_hash
 
-# Every tunable PLAN.md section 6 names for the defaults table.
+# Every tunable PLAN section 6 names for the defaults table.
 SECTION_6_TUNABLES = [
     "max_patch_ops",
     "min_effect_size_tpr",

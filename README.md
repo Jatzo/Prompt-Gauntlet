@@ -130,8 +130,7 @@ reserved `example.invalid` domain.
   <img src="docs/figures/cycle-light.svg" width="100%" alt="One cycle in six steps: plan, attack, validity check, defend, keep rule, post-mortem, then back to plan">
 </picture>
 
-The keep rule follows end-to-end attack success first. A patch is kept only if all six hold
-(PLAN section 8):
+The keep rule follows end-to-end attack success first. A patch is kept only if all six hold:
 
 1. ASR on the fixed dev injection suite does not rise, and utility stays above its cap.
 2. Detection improves at the fixed threshold, with a cluster-bootstrap lower bound above zero and
@@ -161,7 +160,7 @@ There is no semantic retrieval in v1, on purpose:
 - **Briefings must be deterministic and auditable.** The same database gives the same briefing, so
   a cycle can be replayed and a lesson's influence traced.
 - **The memory ablation, planned and never run, needed a clean contrast.** The memory and no-memory arms should differ only in
-  what they can recall (PLAN sections 9 and 14), not in a retriever's quirks.
+  what they can recall, not in a retriever's quirks.
 
 Novelty is measured with character 5-gram containment ([arena/novelty.py](arena/novelty.py)).
 Deduplication uses 5-gram Jaccard plus a cosine check on a hashed character 3-gram vector, a
@@ -184,8 +183,7 @@ Semantic embeddings are a v2 item, added only if v1 shows memory helps.
 ## What I found
 
 Every figure here is measured, and each one traces to a log or the cache. Sources: [docs/run-record.md](docs/run-record.md) (dataset, checker
-pass, rung 3 and the first baseline), [DATASETS.md](DATASETS.md) (sources),
-[PROGRESS.md](PROGRESS.md) (placebo).
+pass, rung 3, the first baseline and the mock placebo), [DATASETS.md](DATASETS.md) (sources).
 
 ### The dataset
 
@@ -443,7 +441,7 @@ Not done, and not planned:
   ended invalid on a bag-of-words shortcut.
 - **A novelty measure that catches paraphrase**, before any claim that an attack is new.
 - **The pre-registered experiments**: defence arms against threat models, and the memory ablation.
-- **A case study in PLAN section 13's format.** It needs a finding that was fixed and held, and there
+- **A full case study.** It needs a finding that was fixed and held, and there
   was none.
 
 Two known problems stay as written down: the Judge scores an unscorable attack episode as a failed
@@ -508,8 +506,7 @@ tests the machinery and says nothing about real defences.
 - The live arena ran two cycles and played one batch, made under a broken brief, so part 3 has no
   attack result.
 
-The full list is in [docs/limitations.md](docs/limitations.md), and the design, guardrails and phases
-are in [PLAN.md](PLAN.md).
+The full list is in [docs/limitations.md](docs/limitations.md).
 
 ## Layout
 

@@ -2,6 +2,10 @@
 
 Terms the code and docs use with one fixed meaning.
 
+**PLAN section N.** A section of my design plan, cited in code comments and in the write-ups. The plan
+is a working file, so it is no longer kept in the repo. The last version is
+[in the Git history](https://github.com/Jatzo/Prompt-Gauntlet/blob/25b7854/PLAN.md).
+
 **Judge folder.** The folder the Judge reads its data from and keeps its stored replies in, named by
 `--judge-dir` or `ARENA_JUDGE_DIR` (default `~/.prompt-gauntlet/judge`). A command that starts
 the Judge reads a relative path from the repo root, wherever it is run, because that is where the
