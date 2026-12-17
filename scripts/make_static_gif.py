@@ -98,7 +98,8 @@ def main(page: Path = PAGE, out: Path = OUT) -> int:
             ],
             check=True,
         )
-    print(f"{out.relative_to(ROOT)}: {out.stat().st_size / 1_000_000:.2f} MB")
+    shown = out.relative_to(ROOT) if out.is_relative_to(ROOT) else out
+    print(f"{shown}: {out.stat().st_size / 1_000_000:.2f} MB")
     return 0
 
 
