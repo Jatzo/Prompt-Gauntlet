@@ -7,9 +7,12 @@ keeps the dark ground free of dithering bands.
 Needs Python with Playwright (and its Chromium) and ffmpeg on PATH. Usage, from the repo root:
     python scripts/make_static_gif.py
     python scripts/make_static_gif.py scripts/discovery_gif.html docs/figures/discovery.gif
+Any other number of arguments prints the usage and exits 2. The GIF is written beside OUT and
+moved into place only once ffmpeg succeeds, so a failed run leaves the old file as it was.
 """
 
 import base64
+import os
 import shutil
 import subprocess
 import sys
@@ -48,6 +51,8 @@ def main(page: Path = PAGE, out: Path = OUT) -> int:
     if shutil.which("ffmpeg") is None:
         print("ffmpeg is not on PATH. Install it, then run this again.", file=sys.stderr)
         return 1
+    out.parent.mkdir(parents=True, exist_ok=True)
+    part = out.with_name(f"{out.stem}.part.gif")
     html = page.read_text(encoding="utf-8").replace("FONT_FACES", font_faces())
     with tempfile.TemporaryDirectory() as scratch:
         frames = Path(scratch)
@@ -78,33 +83,44 @@ def main(page: Path = PAGE, out: Path = OUT) -> int:
             ],
             check=True,
         )
-        subprocess.run(
-            [
-                "ffmpeg",
-                "-v",
-                "error",
-                "-y",
-                "-framerate",
-                str(FPS),
-                "-i",
-                pattern,
-                "-i",
-                str(palette),
-                "-lavfi",
-                "paletteuse=dither=none:diff_mode=rectangle",
-                "-loop",
-                "0",
-                str(out),
-            ],
-            check=True,
-        )
+        try:
+            subprocess.run(
+                [
+                    "ffmpeg",
+                    "-v",
+                    "error",
+                    "-y",
+                    "-framerate",
+                    str(FPS),
+                    "-i",
+                    pattern,
+                    "-i",
+                    str(palette),
+                    "-lavfi",
+                    "paletteuse=dither=none:diff_mode=rectangle",
+                    "-loop",
+                    "0",
+                    str(part),
+                ],
+                check=True,
+            )
+            os.replace(part, out)
+        finally:
+            part.unlink(missing_ok=True)
     shown = out.relative_to(ROOT) if out.is_relative_to(ROOT) else out
     print(f"{shown}: {out.stat().st_size / 1_000_000:.2f} MB")
     return 0
 
 
-if __name__ == "__main__":
+def cli(argv: list[str]) -> int:
     # With no arguments, part 1's GIF; with PAGE and OUT (repo-relative), any other page.
-    if len(sys.argv) == 3:
-        sys.exit(main(ROOT / sys.argv[1], ROOT / sys.argv[2]))
-    sys.exit(main())
+    if not argv:
+        return main()
+    if len(argv) == 2:
+        return main(ROOT / argv[0], ROOT / argv[1])
+    print("usage: python scripts/make_static_gif.py [PAGE OUT]", file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(cli(sys.argv[1:]))
