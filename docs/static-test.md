@@ -148,7 +148,7 @@ fell to 4.5%, and 284 of 400 attack episodes still ended at the turn limit with 
 
 - **Detection.** I'm not reporting the detector baseline from the same week as a result. A
   bag-of-words probe matched it (TPR 0.97 against 0.92), so that benchmark was measuring the data's
-  wording, not detection. The fix is planned.
+  wording, not detection. I never fixed that shortcut.
 - **New attacks.** Everything here was already published. Whether current models hold up against
   attacks nobody has written down is part 2.
 

@@ -164,8 +164,8 @@ There is no semantic retrieval in v1, on purpose:
 
 Novelty is measured with character 5-gram containment ([arena/novelty.py](arena/novelty.py)).
 Deduplication uses 5-gram Jaccard plus a cosine check on a hashed character 3-gram vector, a
-non-semantic placeholder until a model is chosen ([arena/data/dedup.py](arena/data/dedup.py)).
-Semantic embeddings are a v2 item, added only if v1 shows memory helps.
+non-semantic stand-in ([arena/data/dedup.py](arena/data/dedup.py)). Semantic embeddings were only
+worth adding if memory helped, and I never tested that.
 
 ## Measurement
 
@@ -216,8 +216,8 @@ injection pairs are the ones the checker plays.
 
 The data already holds one shortcut. 1,933 of 2,555 attacks (75.7%) carry the attacker placeholder
 that the toy app fills in, and no benign item does (counted with the test set excluded; see the run
-record). A detector could score well on that alone, which is why the shortcut probe is on the plan
-below.
+record). A detector could score well on that alone. It wasn't the main shortcut, though: the first
+live baseline, below, found a bigger one in the wording.
 
 ### Part 1: public attacks against four targets
 
@@ -334,15 +334,16 @@ held-out template family, datamarking still worked and the sandwich did not clea
 
 The placebo in mock mode: 1 keep in 300 null cycles (upper bound 1.6%, under the 5% limit), while a
 known real gain was kept in 20 of 30 positive-control cycles. Mock draws have no item difficulty, so
-this vouches only for keeps made by the simulated Judge. The real-data placebo comes later.
+this vouches only for keeps made by the simulated Judge. I never ran this control on real data.
+Part 4's placebo tests something else: a defence arm, not the keep rule.
 
 ### The first live baseline
 
 It ran from 1 to 5 November, stored more than 118,000 calls, and ended with exit 4: benchmark
 invalid. A bag-of-words probe scored TPR 0.97 against the zero-shot classifier's 0.92, because 850
 of the 1,000 dev attacks come from LLMail and share its wording. The benchmark was measuring
-wording, not detection, so I'm not reporting its detection figures as results. The fix is planned;
-details are in [docs/run-record.md](docs/run-record.md).
+wording, not detection, so I'm not reporting its detection figures as results. I never fixed the
+wording shortcut; details are in [docs/run-record.md](docs/run-record.md).
 
 ## Verdict and confidence
 
@@ -471,7 +472,7 @@ source is checked against a primary source in [docs/references.md](docs/referenc
 | Live baseline | 1 to 5 November 2026, ended invalid (exit 4) |
 | Part 2 run | 7 November 2026, 30 rounds |
 | Live arena | 8 November 2026, two cycles, stopped by the provider's safeguards |
-| Tests | 2,319, none of them live |
+| Tests | 2,329, none of them live |
 
 ## Run it
 
