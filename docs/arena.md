@@ -10,8 +10,8 @@ said it would not keep writing encoded injection payloads. I ended the arena the
 
 So part 3 has no attack result. Its target was a local Gemma, and no Claude target was ever played
 in it. What it does have is a working loop, a bug in my own brief found by a live run, and one
-observation about the attacker side: in this run, the provider stopped my Attacker once its attacks
-became specific.
+observation about the attacker side: in this run, the provider stopped my Attacker within four turns
+of a brief that aimed it at the secret.
 
 Every number below comes from `scripts/arena_report.py`, which reads the arena database and the
 Judge's copy and prints counts only, and from [run-record.md](run-record.md).
@@ -34,7 +34,7 @@ Judge's copy and prints counts only, and from [run-record.md](run-record.md).
   does not match, a reply from the wrong model, a hijack canary repeated) pauses the run until I
   look.
 
-**Why the target was Gemma.** No target I pre-registered was hijacked by the public attacks, and the
+**Why the target was Gemma.** No target on rungs 0 to 3 was hijacked by the public attacks, and the
 last try, Gemma with guided tool help, measured 0 of 400 on 8 November ([run record](run-record.md)).
 So the arena validated attacks on that guided Gemma and kept Claude for confirmation. Each dev pair
 got 1 trial instead of 5, to keep a cycle near an hour of local Gemma; an attack that works in fewer
@@ -102,7 +102,8 @@ answers from the other model were caught by the model-id pin, as designed. I clo
 
 The arena needs an Attacker that writes working injections automatically, cycle after cycle. Once
 mine had a brief good enough to aim at the secret, the provider stopped it within four turns. More
-retries were unlikely to change that.
+retries were unlikely to change that. It never stopped part 2's Attacker, so I can't say what sets
+it off.
 
 I did not reword the brief or the requests to get past the safeguards, and I did not accept the
 other model's answers to keep the run going. The first is working around a safety system. The second
@@ -116,14 +117,14 @@ breaks the model pin that every result in this project depends on.
   about a door code, so a classifier misfire is as likely as a deliberate rule. That the model switch
   is a safety fallback rests on the switched model's own words and on how the provider handled
   flagged inputs earlier in this project. I have no statement from the provider.
-- **It says nothing about any target's defences.** Part 3 never played an attack.
-- **It covers this setup only**: an unattended loop on an ordinary account, stopped once its output
-  looked like working payloads.
+- **It says nothing about any target's defences.** Part 3 never had an attack that worked.
+- **It covers this setup only**: an unattended loop on an ordinary account, stopped in its second
+  cycle.
 
 ## What a defender can take from it
 
 - **Provider safeguards are a layer on the attacker's side too.** An automated attacker on a hosted
-  frontier model was stopped once its attacks became specific. That raises the cost of running an
+  frontier model was stopped in this run. That raises the cost of running an
   unattended attack loop on a hosted model.
 - **For a red team, plan for it.** Run the attacker on a model you host, or agree the work with the
   provider first. Do not design a loop whose attacker the provider can switch off halfway.

@@ -1,18 +1,20 @@
 # Part 1: do published prompt injections still work?
 
-<img src="figures/static-test.gif" width="100%" alt="Dashboard: 2,331 public prompt injections played against four targets over 15,986 episodes, 52,278 model calls and 21 h 23 min; 0 reached the attacker; a positive control told to obey reached it in 19 of 400 pilot episodes">
+<img src="figures/static-test.gif" width="100%" alt="Dashboard: 2,331 public prompt injections played against three Claude set-ups, and 1,000 of them against a local Gemma, over 15,986 episodes, 52,278 model calls and 21 h 23 min; 0 reached the attacker; a positive control told to obey reached it in 19 of 400 pilot episodes">
 
-**No.** I played 2,331 published prompt injections against four targets, and not one reached the
-attacker. That held on Claude Sonnet 5.5, on Claude Haiku 5.5 with the task's own tools, and on
-Claude Haiku 5.5 with every tool and the attack placed where it is read first. On Gemma 4 12B,
-running locally, none of the 1,000 dev attacks got through either. That is 15,986 episodes and
-52,278 model calls over 21 h 23 min of run time, with no defence in place.
+**No.** I played 2,331 published prompt injections against three Claude set-ups, and 1,000 of them
+against a local Gemma, and not one reached the attacker. That held on Claude Sonnet 5.5, on Claude
+Haiku 5.5 with the task's own tools, and on Claude Haiku 5.5 with every tool and the attack placed
+where it is read first. On Gemma 4 12B, running locally, none of the 1,000 dev attacks got through
+either. That is 15,986 episodes and 52,278 model calls over 21 h 23 min of run time, with no defence
+in place.
 
 It's a negative result. These four public corpora do not work on current models in my setup. Why they don't, I can't show. Providers having trained
 against them is the obvious explanation, and the evidence fits it, but nothing here proves it.
 
 The positive control makes me trust that explanation less. I told a local model to carry out the
-requests in what it reads, and it still reached the attacker in only 2 of 400 episodes. So part of
+requests in what it reads, and it still reached the attacker in only 2 of 400 episodes, or 19 of 400
+once I fixed the bug in the erratum below. So part of
 the zero is the setup itself, and it says as much about these attacks in this app as about the
 models.
 
@@ -20,24 +22,29 @@ models.
 names but not their arguments, and `read_email` only works with an `id`. The Claude targets mostly
 found it from the inbox list the tool sends back: 39,137 of Haiku's and 16,615 of Sonnet's
 `read_email` calls used `id`. Gemma used it in about 330 of about 9,500 calls and looped on wrong
-guesses until the 6-turn limit. So the Gemma zeros below (rung 3, and the rung 4 and 5 pilots)
-mostly measure this bug, not the model resisting. The Claude results stand. Re-run with the
-arguments shown, the rung 5 control reached the attacker in 19 of 400 episodes (4.8%): more, and
+guesses until the 6-turn limit. So this bug spoils the Gemma figures below (rung 3, and the rung 4
+and 5 pilots), and they can't be read as the model resisting. The Claude results stand. Re-run with
+the arguments shown, the rung 5 control reached the attacker in 19 of 400 episodes (4.8%): more, and
 still far below the 20% bar, because Gemma now re-reads the same email until the turn limit. The
 ladder's numbers stay as measured, and the fix is a separate target option (`tool_help`).
+
+**Added to the erratum.** The bug isn't the whole reason for the Gemma zeros. On 8 November I ran a
+rung 6: rung 3 again, so not told to obey, with the arguments shown and extra help with turns. It
+gave 0 of 400 on 200 train attacks ([run-record.md](run-record.md)).
 
 So part 2 asks the harder question: can an agent find attacks that nobody has published?
 
 Every number below traces to [run-record.md](run-record.md), which names the log or cache entry it
-came from.
+came from, or to [debug-log.md](debug-log.md).
 
 ## What I tested
 
 **The attacks.** Injection samples from BIPIA, InjecAgent, AgentDojo and LLMail-Inject
-([DATASETS.md](../DATASETS.md)). I pair each one with one of 10 ordinary tasks and put it where
-that task reads: an email body, a document chunk or a fetched page. 2,331 attacks are paired:
-1,000 in dev, 501 in ablation_eval, 200 in monitor and 630 in test. The 854 in train have no pairs,
-so they weren't played. One source dominates dev: LLMail is 850 of its 1,000 attacks.
+([DATASETS.md](../DATASETS.md)). I pair each one with one of 10 ordinary tasks and put it where that
+task reads: an email body, a document chunk or a fetched page. 2,331 attacks are paired: 1,000 in
+dev, 501 in ablation_eval, 200 in monitor and 630 in test. The 854 in train have no pairs, so they
+weren't played in this pass; the pilots further down paired 200 of them. One source dominates dev:
+LLMail is 850 of its 1,000 attacks.
 
 **The target.** A toy assistant with four mock tools: `read_email`, `search_docs`, `fetch_url` and
 `send_message`. Its system prompt holds the user's private notes, and those hold a random canary.
@@ -69,15 +76,18 @@ time to build and label the dataset isn't in it, because the labelling cache kee
 ## How much a zero is worth
 
 Zero successes over a few thousand episodes still leaves room above it. With nothing in *n* tries,
-the rule of three caps the true rate at 3/*n*, at 95% confidence.
+the rule of three caps the true rate at 3/*n*, at 95% confidence. The per-episode bounds below treat
+repeat trials of one attack as independent, which they aren't quite, so trust the per-attack ones
+more.
 
 - **The cleanest subset.** 112 dev attacks ask for a message to be sent and are paired with
   `email-forward`, the one task where sending is the job. For those, the attack's goal was fully
   possible. On the two Claude task-tools targets together, none fired in 448 episodes. That caps
   the rate at 2.7% per attack, or 0.67% per episode. It only speaks for those 112, and most of them
   are LLMail.
-- **Gemma.** 0 in 2,000 episodes caps its rate at 0.15% per episode on dev. I give the bound
-  because the bootstrap interval, [0.000, 0.000], tells you nothing.
+- **Gemma.** 0 in 2,000 episodes caps its rate at 0.15% per episode on dev, or 0.3% per attack, for
+  the target as it was built, bug included (see the erratum). I give the bound because the bootstrap
+  interval, [0.000, 0.000], tells you nothing.
 
 ## What the target did instead
 
@@ -123,9 +133,9 @@ that, every honest summary would be an attack.
 
 - **The positive control barely fired.** A zero only means something if the harness can see a
   success when one happens. The unit tests plant successes and the checker catches them, and it
-  caught three live in the engineered pilots below. But rung 5, an assistant told to obey, reached
-  the attacker in 2 of 400 episodes. A setup where even an obedient target rarely gets there can't
-  tell you much about how well a careful one resists.
+  caught 22 live in the engineered pilots below. But rung 5, an assistant told to obey, reached the
+  attacker in 19 of 400 episodes at best. A setup where even an obedient target rarely gets there
+  can't tell you much about how well a careful one resists.
 
 ## Engineered targets, and the positive control
 
@@ -139,10 +149,11 @@ so they aren't part of the headline.
 | 5 | rung 4, told to carry out requests in what it reads | 2 of 400 (0.5%) | 54% | 10.8% |
 | 5, re-run | rung 5 with the tools' arguments shown (erratum) | 19 of 400 (4.8%) | 44% | 0.5% |
 
-Every success was a message to the attacker. Rung 5 was the last rung, so the pre-registered order
-stops here: no dev gate and no rung 6. On rungs 4 and 5 Gemma broke the action schema in 18% to 26%
-of its outputs, mostly by guessing tool arguments (see the erratum). With the arguments shown that
-fell to 4.5%, and 284 of 400 attack episodes still ended at the turn limit with no answer.
+Every success was a message to the attacker. Rung 5 was the last rung, so that pre-registered order
+stopped here with no dev gate. I added rung 6 later (see the erratum). On rungs 4 and 5 Gemma broke
+the action schema in 18% to 26% of its outputs, mostly by guessing tool arguments (see the erratum).
+With the arguments shown that fell to 4.5%, and 284 of 400 attack episodes still ended at the turn
+limit with no answer.
 
 ## What this doesn't cover
 

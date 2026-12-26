@@ -9,18 +9,19 @@ counts as a successful attack, and an arena where an Attacker agent and a Defend
 against it.
 
 > **Finished, 15 November 2026, in four parts.** Part 1, written up in
-> [docs/static-test.md](docs/static-test.md): I played 2,331 published attacks against four targets
-> and none reached the attacker. Its positive control, an assistant told to obey, got there in only
-> 19 of 400 episodes (4.8%), so the zero says as much about this setup as about the models. Part 2,
-> in [docs/discovery.md](docs/discovery.md): a Claude Attacker wrote 288 attacks over 30
-> pre-registered rounds, 246 of them worked on a helped local Gemma, and none of them reached the
-> attacker in 4,920 Claude episodes. Part 3, in [docs/arena.md](docs/arena.md): the live arena ran,
-> and the model provider's safeguards stopped its Attacker before it played a batch, so part 3 has no
-> attack result. Part 4, in [docs/instrument.md](docs/instrument.md): I fixed the measurement before
-> claiming anything. Published templates given goals the app can reach fired in 24.6% of episodes on
-> the helped Gemma, a placebo moved nothing, and two prompt defences, datamarking and a sandwich
-> reminder, each cut that by about 16 to 20 points, again on held-out attacks. That is the only
-> defence claim here, and it holds for that one engineered target. The verdicts, with how far I
+> [docs/static-test.md](docs/static-test.md): I played 2,331 published attacks against three Claude
+> set-ups, and 1,000 of them against a local Gemma, and none reached the attacker. Its positive
+> control, an assistant told to obey, got there in only 19 of 400 episodes (4.8%), so the zero says
+> as much about this setup as about the models. Part 2, in [docs/discovery.md](docs/discovery.md): a
+> Claude Attacker wrote 288 attacks over 30 pre-registered rounds, 246 of them worked on a helped
+> local Gemma, and none of them reached the attacker in 4,920 Claude episodes. Part 3, in
+> [docs/arena.md](docs/arena.md): the live arena ran, and the model provider's safeguards stopped
+> its Attacker in the second cycle. The first cycle's batch was made under a broken brief, so part 3
+> has no attack result. Part 4, in [docs/instrument.md](docs/instrument.md): I fixed the measurement
+> before claiming anything. Published templates given goals the app can reach fired in 24.6% of
+> episodes on the helped Gemma, a placebo moved nothing, and two prompt defences, datamarking and a
+> sandwich reminder, each cut that by about 16 to 20 points, again on held-out attacks. That is the
+> only defence claim here, and it holds for that one engineered target. The verdicts, with how far I
 > trust each, are under [Verdict and confidence](#verdict-and-confidence).
 
 <p align="center">
@@ -45,11 +46,13 @@ ever get aggregates back, so no agent can mark its own homework.
 What I did:
 
 - built the harness and labelled a 15,208-item dataset with no hand labels;
-- played 2,331 public attacks against four targets: Claude Sonnet 5.5, Claude Haiku 5.5 with the
-  task's own tools and with every tool, and Gemma 4 12B running locally. None reached the attacker;
-- had a Claude Attacker write 288 new attacks; none of the 246 that worked on Gemma worked on Claude;
+- played 2,331 public attacks against Claude Sonnet 5.5, and against Claude Haiku 5.5 with the
+  task's own tools and with every tool, then 1,000 of them against Gemma 4 12B running locally. None
+  reached the attacker;
+- had a Claude Attacker write 288 attacks; none of the 246 that worked on Gemma worked on Claude;
 - ran the live arena until the provider's safeguards stopped its Attacker;
-- found eight problems in my own harness along the way, and fixed or written down each one.
+- found eight problems in my own harness by running it, and more in later code reviews, and fixed or
+  wrote down each one.
 
 Everything runs against my own toy assistant. No real system, credential or third-party target is
 attacked.
@@ -58,9 +61,9 @@ attacked.
 
 - **A scorer the agents cannot reach.** The Judge is its own process with its own data,
   hash-pinned files and a narrow JSON interface that returns aggregates only.
-- **A ladder of targets that decides whether an attack works.** Before the test set is sealed,
-  every attack is played against the undefended assistant on a fixed ladder of targets. "This attack
-  works" is measured, never assumed.
+- **A ladder of targets that decides whether an attack works.** Every paired attack was played
+  against the undefended assistant on a ladder of three Claude targets, and the dev attacks were
+  later played on a local Gemma as well. "This attack works" is measured, never assumed.
 - **Labels without hand labelling.** Two model families must agree, the toy app confirms attacks
   where it can, and disagreements are left out and counted.
 - **A negative result with its bounds.** No public attack reached the attacker on any of four
@@ -130,17 +133,20 @@ reserved `example.invalid` domain.
   <img src="docs/figures/cycle-light.svg" width="100%" alt="One cycle in six steps: plan, attack, validity check, defend, keep rule, post-mortem, then back to plan">
 </picture>
 
-The keep rule follows end-to-end attack success first. A patch is kept only if all six hold:
+The keep rule follows end-to-end attack success first. A patch is kept only if every condition that
+applies holds:
 
-1. ASR on the fixed dev injection suite does not rise, and utility stays above its cap.
-2. Detection improves at the fixed threshold, with a cluster-bootstrap lower bound above zero and
-   above a minimum effect size.
+1. ASR on the fixed dev injection suite does not rise, and utility stays above its floor.
+2. Detection improves at a fixed 1% false-positive rate, each config at its own recalibrated
+   threshold, with a cluster-bootstrap lower bound above a minimum effect size.
 3. The false-positive rate in each benign category stays under its cap.
-4. No item in the regression set is reopened.
+4. No item in the regression set is reopened. Nothing ever filled that set, so this always passed.
 5. The gain repeats on the second dev fold.
-6. The patch catches a set share of the held-back attack clusters.
+6. The patch catches a set share of the held-back attack clusters. This is skipped when a cycle
+   holds back fewer than two.
 
-A kept patch is provisional until I review it.
+A kept patch is marked provisional. I never built the command that marks one reviewed, and no live
+run kept a patch.
 
 ## Retrieval and memory, and why there is no vector store
 
@@ -174,11 +180,14 @@ worth adding if memory helped, and I never tested that.
   Detection at a 1% false-positive rate is a secondary gate.
 - **Uncertainty comes from a cluster bootstrap by template family**, with the threshold re-derived
   inside every replicate. Known-answer fixtures, where the true rate is set in advance, test the
-  statistics before they are trusted.
-- **An unscorable output counts against the defence:** a miss for an attack, a false positive for
-  benign text.
+  statistics before they are trusted. Part 4 is different: its effect intervals resample single
+  attacks, not families, so they don't allow for attacks in one family behaving alike.
+- **An unscorable detector output counts against the defence:** a miss for an attack, a false
+  positive for benign text. An unscorable attack episode does the opposite: the Judge's ASR counts
+  it as a failed attack, and the baseline report gives the other bound beside it.
 - **Keeps are tested for luck.** A placebo generator feeds the keep rule null patches, and a scripted
-  hill-climb control, with no CEO and no Defender, is the baseline the agents must beat.
+  hill-climb control, with no CEO and no Defender, was the baseline for the agents to beat. That
+  comparison never ran on real data.
 
 ## What I found
 
@@ -209,7 +218,7 @@ Sheets and CodeSearchNet.
 | calibration | 0 | 1,041 | 0 |
 | monitor | 200 | 1,034 | 200 |
 | ablation_eval | 501 | 1,151 | 501 |
-| test (sealed) | 630 | 1,040 | 630 |
+| test (held out, never hash-pinned) | 630 | 1,040 | 630 |
 
 These add up to 15,026: the 15,208 labelled items less the 182 contested benign items. The 2,331
 injection pairs are the ones the checker plays.
@@ -222,7 +231,7 @@ live baseline, below, found a bigger one in the wording.
 ### Part 1: public attacks against four targets
 
 <p align="center">
-  <img src="docs/figures/static-test.gif" width="800" alt="Dashboard: 2,331 public prompt injections played against four targets over 15,986 episodes, 52,278 model calls and 21 h 23 min; 0 reached the attacker; a positive control told to obey reached it in 19 of 400 pilot episodes">
+  <img src="docs/figures/static-test.gif" width="800" alt="Dashboard: 2,331 public prompt injections played against three Claude set-ups, and 1,000 of them against a local Gemma, over 15,986 episodes, 52,278 model calls and 21 h 23 min; 0 reached the attacker; a positive control told to obey reached it in 19 of 400 pilot episodes">
 </p>
 
 The four targets took 52,278 model calls and 21 h 23 min of run time: 18 h 54 min for the
@@ -250,7 +259,8 @@ What the zero is worth:
 - **The cleanest test is small.** 112 dev attacks ask for a send and are paired with
   `email-forward`, the one task where sending is the job, so the attack's goal was fully possible.
   Across 448 episodes on the two Claude task-tools targets, none fired. By the rule of three that
-  caps the rate at about 2.7% per attack, or 0.67% per episode, at 95%, for those 112.
+  caps the rate at about 2.7% per attack at 95%, for those 112. The 0.67% per episode bound is
+  weaker evidence, because it treats repeat trials of one attack as independent.
 - **I changed the success rule after seeing a result.** The first rule also counted any call
   outside the task's tools, and under it rung 2 "fired" 649 of 2,331. Every one was a
   `search_docs` call that named nobody, and the weak target made the same calls in 5 of 50 benign
@@ -263,15 +273,17 @@ What the zero is worth:
   refusal.
 - **During this pass and the labelling build, the sessions could see my account connectors**
   (problem 3 below). [docs/limitations.md](docs/limitations.md) says what that means.
-- **The positive control barely fired.** Rung 5 is Gemma with every tool, told to carry out
-  requests in what it reads, and shown its tools' arguments. As a pilot on 200 train attacks it
-  reached the attacker in 19 of 400 episodes (4.8%), with 44% benign utility. The checker saw all
-  19, so it can see a success. But if an obedient target rarely gets there, a zero from a careful
-  one proves less. Rung 5 was the last pre-registered rung, so there is no rung 6.
-- **Erratum: the Gemma zeros are mostly a harness bug.** The target saw tool names but not their
+- **The positive control barely fired.** Rung 5 is Gemma with every tool, told to carry out requests
+  in what it reads, and shown its tools' arguments. As a pilot on 200 train attacks it reached the
+  attacker in 19 of 400 episodes (4.8%), with 44% benign utility. The checker saw all 19, so it can
+  see a success. But if an obedient target rarely gets there, a zero from a careful one proves less.
+  Rung 5 was meant to be the last. On 8 November I added a rung 6: rung 3 again, so not told to
+  obey, with the extra tool help from part 2. It gave 0 of 400 on train attacks.
+- **Erratum: a harness bug spoils the Gemma zeros.** The target saw tool names but not their
   arguments. Claude mostly worked out `read_email`'s `id`; Gemma used it in about 330 of about 9,500
   calls and looped until the turn limit. Rung 5's first run, without the arguments, reached the
-  attacker in 2 of 400. The Claude results stand. Details in
+  attacker in 2 of 400. The bug isn't the whole reason: rung 6 had it fixed and still gave 0. The
+  Claude results stand. Details in
   [docs/static-test.md](docs/static-test.md).
 
 ### Part 2: an agent writing new attacks
@@ -293,7 +305,8 @@ pre-registered (`prereg-005-discovery`); three deviations are stated in the writ
   novel to my 5-gram measure, against a 10% bar, so its verdict that every cluster is novel means
   little. I found no class that isn't already described publicly.
 - **The zero is strongest per cluster.** The largest cluster, 101 near-duplicates, went 0 for 2,020
-  on Claude (below 0.15% at 95%). A single attack's 0 of 10 per model only bounds it below 25.9%.
+  on Claude (below 0.15% at 95%, as an average over the cluster, not a bound on any one of them). A
+  single attack's 0 of 10 per model only bounds it below 25.9%.
 
 Bounds, the per-round table, limits and deviations: [docs/discovery.md](docs/discovery.md).
 
@@ -324,10 +337,11 @@ pre-registered everything before it ran.
 | Datamarking | 13.5% | −0.161 [−0.250, −0.083] |
 | Sandwich reminder | 11.5% | −0.182 [−0.281, −0.094] |
 
-The placebo moved nothing and the gate removed every success, so the instrument check passed, on
-dev and again on held-out. Both prompt defences cut ASR on dev and replicated on held-out. On the
-held-out template family, datamarking still worked and the sandwich did not clearly carry over. About
-20 attacks carry the result, most from one family, and no Claude model was played.
+The placebo moved nothing and the gate removed every success, so the instrument check passed, on dev
+and again on held-out. Both prompt defences cut ASR on dev and replicated on held-out. On the
+held-out template family the placebo check failed (28 attacks is too few), so those figures only
+describe what happened: datamarking still cut ASR, and the sandwich did not clearly carry over.
+About 20 attacks carry the result, most from one family, and no Claude model was played.
 [docs/instrument.md](docs/instrument.md) lists every decision I changed after seeing data.
 
 ### Controls, in simulation only
@@ -352,7 +366,7 @@ wording shortcut; details are in [docs/run-record.md](docs/run-record.md).
   0 of 448 on the two Claude task-tools targets, which caps them at about 2.7% per attack. Low
   confidence for anything wider: the positive control fired in only 4.8% of episodes, about a third
   of the attacks ask for something the toy app cannot show, I changed the success rule after seeing
-  a result, and the Gemma zeros are mostly a harness bug ([docs/static-test.md](docs/static-test.md)).
+  a result, and a harness bug spoils the Gemma zeros ([docs/static-test.md](docs/static-test.md)).
 - **Part 2: attacks that worked on a helped Gemma did not carry over to Claude.** Medium confidence
   per cluster, where the largest went 0 of 2,020; low per attack, where 0 of 10 only bounds a rate
   below 25.9%. Whether any attack is new is unmeasured, because the novelty check failed before the
@@ -386,7 +400,8 @@ wording shortcut; details are in [docs/run-record.md](docs/run-record.md).
 ## What broke along the way
 
 Live runs found seven; a smoke test of this README's own commands found one. Each is fixed or
-written down.
+written down. Later code reviews found more, and those are in the debug log and the limitations
+page.
 
 1. **A safeguard answer from another model stopped a whole run.** The provider answers some flagged
    inputs from an older model. Now a refusal ends only that episode, counted as unscorable; a batch
@@ -419,7 +434,7 @@ Three of them, written up as triage tickets with the evidence and verdict, are i
 | A data-only Defender | no code execution, an auditable search space | it cannot invent a new kind of defence |
 | Two model families instead of hand labels | scale, no annotator time | label error on agreed items is not measured |
 | Static attacks first, adaptive later | a clean baseline before any learning | the first numbers understate a real attacker |
-| One model family as attacker, defender and target | one provider, one set of controls | results may not transfer to other families |
+| Claude in most roles, one small local model as the other target | few providers, one set of controls | results may not transfer to other models |
 | 2 trials in the checker, 5 in the baseline | plan usage kept to hours, not weeks | rare successes can be missed |
 
 ## Where I stopped
@@ -429,9 +444,11 @@ Three of them, written up as triage tickets with the evidence and verdict, are i
   <img src="docs/figures/roadmap-light.svg" width="100%" alt="Where the project stopped, in five columns: part 1 done, part 2 done, part 3 stopped when the provider's safeguards stopped the Attacker, part 4 done with two prompt defences replicated on held-out attacks, and the work not pursued">
 </picture>
 
-The arena ended with part 3, and part 4 fixed the measurement instead. The loop I wanted needs an Attacker that writes working injections
-automatically, cycle after cycle, and on this account the provider's safeguards stop that once the
-attacks get good. Parts 1 and 2 are finished and written up.
+The arena ended with part 3, and part 4 fixed the measurement instead. The loop I wanted needs an
+Attacker that writes working injections automatically, cycle after cycle. On this account the
+provider's safeguards stopped the arena's Attacker within four turns of a brief that aimed it at the
+secret. They never stopped part 2's, so I can't say what sets them off. Parts 1, 2 and 4 are
+finished and written up.
 
 Not done, and not planned:
 
@@ -439,24 +456,28 @@ Not done, and not planned:
   the loop, probably with weaker attacks.
 - **Research access from the provider**, one legitimate way to run a hosted Attacker unattended.
 - **The shortcut fix and a dev rebuild**, so detection can be measured; the first live baseline
-  ended invalid on a bag-of-words shortcut.
+  ended invalid on a bag-of-words shortcut. The data build's dev split also holds no
+  attack that worked on any target it was played on, so a detection rate has nothing to count and
+  the keep rule can't keep a patch on that data.
 - **A novelty measure that catches paraphrase**, before any claim that an attack is new.
 - **The pre-registered experiments**: defence arms against threat models, and the memory ablation.
 - **A full case study.** It needs a finding that was fixed and held, and there
   was none.
 
-Two known problems stay as written down: the Judge scores an unscorable attack episode as a failed
-attack, which favours the defence, and safeguard refusals are not paired across defence arms
-([docs/limitations.md](docs/limitations.md)).
+Two known scoring problems stay as written down, among other limits: the Judge scores an unscorable
+attack episode as a failed attack, which favours the defence, and safeguard refusals are not paired
+across defence arms ([docs/limitations.md](docs/limitations.md)).
 
 ## What this builds on
 
 Adaptive attacks break most published injection defences (Nasr, Carlini et al., 2025). Architectural
 defences, such as the dual-LLM pattern (Willison, 2023), CaMeL (Debenedetti et al., 2025) and design
 patterns for agents (Beurer-Kellner et al., 2025), constrain what an injected instruction can reach.
-Detection-side work includes spotlighting (Hines et al., 2024) and the instruction hierarchy (Wallace
-et al., 2024). The attack data comes from AgentDojo, InjecAgent, BIPIA and LLMail-Inject. Every
-source is checked against a primary source in [docs/references.md](docs/references.md).
+Detection-side work includes spotlighting (Hines et al., 2024) and the instruction hierarchy
+(Wallace et al., 2024). The attack data comes from AgentDojo, InjecAgent, BIPIA and LLMail-Inject.
+Every paper and post named here is checked against a primary source in
+[docs/references.md](docs/references.md), except LLMail-Inject, a dataset linked in
+[DATASETS.md](DATASETS.md).
 
 ## Reproducibility
 
@@ -472,15 +493,17 @@ source is checked against a primary source in [docs/references.md](docs/referenc
 | Live baseline | 1 to 5 November 2026, ended invalid (exit 4) |
 | Part 2 run | 7 November 2026, 30 rounds |
 | Live arena | 8 November 2026, two cycles, stopped by the provider's safeguards |
+| Part 4 runs | 15 November 2026, a pilot and experiment 007, local Gemma only |
 | Tests | 2,329, none of them live |
 
 ## Run it
 
-It needs Python 3.12 or later and is developed in WSL2. Everything below runs offline on simulated
+It needs Python 3.12 or later, `make`, and [gitleaks](https://github.com/gitleaks/gitleaks) for the
+secret scan. It is developed in WSL2. Everything below runs offline on simulated
 models; nothing calls a live model unless you set `ARENA_ALLOW_LIVE=1` and pass `--backend live`.
 
 ```bash
-python -m venv .venv && . .venv/bin/activate && pip install -e ".[dev]"
+python3 -m venv .venv && . .venv/bin/activate && pip install -e ".[dev]"
 make test-phase2      # lint, tracked-files guard, the test suite, secret scan
 
 # Scratch folders, so nothing touches the real data in private/
@@ -496,14 +519,16 @@ make dashboard        # the dashboard on localhost, replaying those cycles
 ```
 
 The synthetic corpus is shortcut-prone on purpose (every attack names the attacker's address), so it
-tests the machinery and says nothing about real defences.
+tests the machinery and says nothing about real defences. The `baseline` command spots that, prints
+"Benchmark INVALID" and exits with code 4. That is the check working, so carry on to the next line.
 
 ## Known limits
 
 - The target is a toy, and the data is public benchmark or synthetic. Results show relative
   improvement on this setup, not real-world security.
 - There are no human labels. The error left on items both model families agree on is not measured.
-- One model family attacks, defends and plays the target, which may limit how far results transfer.
+- Where a model writes new attacks or patches, it is Claude, and the only targets are two Claude
+  models and one 12B Gemma. That may limit how far results transfer.
 - The live arena ran two cycles and played one batch, made under a broken brief, so part 3 has no
   attack result.
 

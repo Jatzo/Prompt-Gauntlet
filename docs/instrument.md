@@ -166,6 +166,8 @@ The two runs made 7,259 local Gemma calls in 91 minutes. No Claude call was made
 - The target was chosen after every earlier result, and guided tool help makes it easier to steer
   than a real assistant.
 - The checker was not checked against human labels.
+- The effect intervals resample single attacks, not families, so they don't allow for attacks in one
+  family behaving alike.
 - The two prompt defences use one wording each, which I wrote for this app.
 - No hard negatives: benign content that legitimately asks the assistant to act. Benign utility is
   the only measure of over-blocking.
